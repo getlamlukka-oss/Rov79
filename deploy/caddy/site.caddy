@@ -27,10 +27,17 @@ handle /api/* {
 handle {
 	root * {$ROV79_DIST}
 	encode zstd gzip
-	# Hashed file names under /assets: safe to cache for good. index.html: always revalidate.
-	@hashed path /assets/*
+	# Hashed file names under /assets: safe to cache for good. Everything else always revalidates,
+	# a missing asset included: a 404 seen while dist/ is swapped must not stick for a year.
+	@hashed {
+		path /assets/*
+		file
+	}
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
-	@page not path /assets/*
-	header @page Cache-Control "no-cache"
+	@other not {
+		path /assets/*
+		file
+	}
+	header @other Cache-Control "no-cache"
 	file_server
 }

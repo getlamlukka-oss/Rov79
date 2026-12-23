@@ -1004,11 +1004,13 @@ function startQuizRunner() {
     const jobIds = [];
     const failed = [];
     const accepted = new Set();
+    let replayed = 0;
     // One job per account; jobs that share a token run one after another on the server.
     for (const acc of selected) {
       try {
         const r = await liveAct('/api/quiz/answer', { account: acc.account_id, auto_redeem: Boolean(state.rewardsConfig.auto_exchange) });
         accepted.add(acc.account_id);
+        if (r.replayed) replayed += 1;
         if (r.job_id) jobIds.push(r.job_id);
         if (gen !== modeGen) { logSendingStopped(accepted.size, selected.length); return; }
       } catch (err) {
@@ -1019,12 +1021,13 @@ function startQuizRunner() {
       }
     }
     if (jobIds.length) state.liveBatch = jobIds;
+    const note = replayNote(replayed);
     if (failed.length) {
       deselectAccounts(accepted);
       failed.forEach((f) => addLog('ERROR', `เข้าคิวไม่สำเร็จ ${f}`));
-      showToast(`เข้าคิว ${jobIds.length}/${selected.length} บัญชี · ไม่สำเร็จ: ${failed[0]}`, jobIds.length ? 'warning' : 'error');
+      showToast(`เข้าคิว ${jobIds.length - replayed}/${selected.length} บัญชี · ไม่สำเร็จ: ${failed[0]}${note}`, jobIds.length ? 'warning' : 'error');
     } else {
-      showToast(`เข้าคิว ${jobIds.length} บัญชีแล้ว`, 'success');
+      showToast(`เข้าคิว ${jobIds.length - replayed} บัญชีแล้ว${note}`, note ? 'warning' : 'success');
     }
     try { await refreshLive(gen); } catch (err) { handleLiveAuthError(err, gen); }
   })().finally(() => {
@@ -1478,6 +1481,12 @@ async function liveAct(path, body) {
   }
 }
 
+// The server answered with the job of an earlier request whose reply was lost: nothing new was queued.
+function replayNote(count) {
+  if (!count) return '';
+  return ` · ${count} รายการเป็นคำสั่งเดิมที่ server รับไว้แล้ว จึงไม่ได้สร้างงานใหม่ ถ้าต้องการทำอีกครั้งให้สั่งใหม่`;
+}
+
 // After a partial failure only the accounts that did not go in stay selected, so a retry cannot repeat the rest.
 function deselectAccounts(ids) {
   state.accounts.forEach((a) => { if (ids.has(a.account_id)) a.selected = false; });
@@ -1537,11 +1546,13 @@ function importTokensLive() {
     const jobIds = [];
     const failed = [];
     let sent = 0;
+    let replayed = 0;
     try {
       for (const token of tokens) {
         try {
           const r = await liveAct('/api/jobs/import', { jwt_token: token });
           sent += 1;
+          if (r.replayed) replayed += 1;
           jobIds.push(...(r.job_ids || []));
           (r.job_ids || []).forEach((id) => importedJobIds.add(id));
           // Clear only what went in: a failed line stays for another try.
@@ -1556,7 +1567,8 @@ function importTokensLive() {
       if (!failed.length) ta.value = '';
       if (jobIds.length) state.liveBatch = jobIds;
       failed.forEach((m) => addLog('ERROR', `นำเข้า token ไม่สำเร็จ: ${m}`));
-      showToast(failed.length ? `นำเข้า ${sent}/${tokens.length} token · ไม่สำเร็จ: ${failed[0]}` : `นำเข้า ${sent} token และเข้าคิวแล้ว`, failed.length ? (sent ? 'warning' : 'error') : 'success');
+      const note = replayNote(replayed);
+      showToast((failed.length ? `นำเข้า ${sent - replayed}/${tokens.length} token · ไม่สำเร็จ: ${failed[0]}` : `นำเข้า ${sent - replayed} token และเข้าคิวแล้ว`) + note, failed.length ? (sent ? 'warning' : 'error') : note ? 'warning' : 'success');
       try { await refreshLive(gen, { details: true }); } catch (err) { handleLiveAuthError(err, gen); }
       if (gen === modeGen && jobIds.length) switchTab('home');
     } finally {
@@ -1581,11 +1593,13 @@ function redeemSelectedLive() {
     const jobIds = [];
     const failed = [];
     const accepted = new Set();
+    let replayed = 0;
     try {
       for (const acc of accounts) {
         try {
           const r = await liveAct('/api/rewards/redeem', { account: acc.account_id, items });
           accepted.add(acc.account_id);
+          if (r.replayed) replayed += 1;
           if (r.job_id) jobIds.push(r.job_id);
           if (gen !== modeGen) { logSendingStopped(accepted.size, accounts.length); return; }
         } catch (err) {
@@ -1598,7 +1612,8 @@ function redeemSelectedLive() {
       if (failed.length) deselectAccounts(accepted);
       failed.forEach((f) => addLog('ERROR', `แลกรางวัลไม่สำเร็จ ${f}`));
       state.resultTab = 'exchange';
-      showToast(failed.length ? `ส่งแลก ${jobIds.length}/${accounts.length} บัญชี · ไม่สำเร็จ: ${failed[0]}` : `ส่งคำขอแลก ${jobIds.length} บัญชีเข้าคิวแล้ว`, failed.length ? 'warning' : 'success');
+      const note = replayNote(replayed);
+      showToast((failed.length ? `ส่งแลก ${jobIds.length - replayed}/${accounts.length} บัญชี · ไม่สำเร็จ: ${failed[0]}` : `ส่งคำขอแลก ${jobIds.length - replayed} บัญชีเข้าคิวแล้ว`) + note, failed.length || note ? 'warning' : 'success');
       try { await refreshLive(gen); } catch (err) { handleLiveAuthError(err, gen); }
       if (gen === modeGen) switchTab('home');
     } finally {

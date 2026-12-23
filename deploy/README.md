@@ -53,12 +53,13 @@ that. Don't put it under `/root` or a home directory with mode 700.
 
 ## 2. Queue backend
 
-Put the backend's code at `/srv/rov79-queue`, owned by root. The service user owns only the two
+Put the backend's code at `/srv/rov79-queue`, owned by root. The service user owns only the
 state directories, so a compromised backend can't change its own code.
 
 ```bash
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin rov79-queue
-sudo install -d -o rov79-queue -g rov79-queue -m 700 /srv/rov79-queue/data /srv/rov79-queue/json
+sudo install -d -o rov79-queue -g rov79-queue -m 700 /srv/rov79-queue/data \
+  /srv/rov79-queue/json /srv/rov79-queue/json/sessions
 sudo install -d -m 755 /etc/rov79
 sudo install -m 600 /srv/rov79/deploy/systemd/queue.env.example /etc/rov79/queue.env
 sudoedit /etc/rov79/queue.env      # set PUBLIC_ORIGIN=https://queue.example.com
