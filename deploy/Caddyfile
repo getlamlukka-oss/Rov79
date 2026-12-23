@@ -1,0 +1,50 @@
+# Rov79 console and the queue backend on one origin (the backend refuses other origins, and its
+# session cookie only travels to its own origin).
+#
+#   SITE_ADDRESS   site name, e.g. queue.example.com (Caddy gets the certificate)
+#   ROV79_DIST     absolute path of the built console (npm run build -> dist/)
+#   QUEUE_BACKEND  backend address, default 127.0.0.1:8080; keep it on loopback
+#
+# Run the backend with PUBLIC_ORIGIN=https://<SITE_ADDRESS>: it then accepts that Host and Origin,
+# sets a Secure __Host- cookie and takes the client IP from the X-Forwarded-For entry Caddy adds.
+#
+#   SITE_ADDRESS=queue.example.com ROV79_DIST=/srv/rov79/dist caddy run --config deploy/Caddyfile
+#
+# The CSP and other headers live here only: `npm run dev` sends none, so check CSP changes against
+# a build served through this file.
+
+{$SITE_ADDRESS} {
+	# Every response, /api included.
+	header {
+		# The page builds markup with innerHTML from server data; this keeps any slip from
+		# running script or sending data elsewhere. Everything is self-hosted.
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+	}
+
+	# Only /api reaches the backend; its own page at / stays unreachable from outside.
+	handle /api/* {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy {$QUEUE_BACKEND:127.0.0.1:8080}
+	}
+
+	# The console: dist/ only, no fallback to index.html (a missing asset is a 404, not HTML).
+	handle {
+		root * {$ROV79_DIST}
+		encode zstd gzip
+		# Hashed file names under /assets: safe to cache for good. index.html: always revalidate.
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@page not path /assets/*
+		header @page Cache-Control "no-cache"
+		file_server
+	}
+}

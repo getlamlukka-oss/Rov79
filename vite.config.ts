@@ -58,6 +58,14 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      // public/ only holds reference screenshots the console never uses: keep them out of dist/,
+      // which is what gets served.
+      copyPublicDir: false,
+      // No data: URIs (Vite inlines files under 4 KB by default): the CSP allows fonts and images
+      // from 'self' only.
+      assetsInlineLimit: 0,
+    },
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {

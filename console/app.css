@@ -1,0 +1,124 @@
+/* Console styles, built by @tailwindcss/vite (was the Tailwind v3 Play CDN + inline config). */
+/* Weight files, not subset files: these carry unicode-range, so a page only fetches the subsets
+   (thai, latin, ...) its text uses, and each glyph comes from the right subset. */
+@import "@fontsource/ibm-plex-sans-thai/400.css";
+@import "@fontsource/ibm-plex-sans-thai/500.css";
+@import "@fontsource/ibm-plex-sans-thai/600.css";
+@import "@fontsource/ibm-plex-sans-thai/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+/* Scan only the console: the unused React app under src/ stays out of this CSS. */
+@import "tailwindcss" source(none);
+@source "../index.html";
+@source "./app.js";
+
+@theme {
+  --color-obsidian: #09090b;
+  --color-surface: #121217;
+  --color-surface2: #17171f;
+  --color-accent: #7c3aed;
+  --color-accent-hover: #6d28d9;
+  --color-garena: #e04545;
+  --color-garena-hover: #c93838;
+  --color-cyanbtn: #18bdd8;
+  --color-cyanbtn-hover: #0ea5c0;
+  --color-emeraldok: #10b981;
+  --color-gold: #f59e0b;
+
+  --font-sans: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* v4's default palette is OKLCH; these keep the v3 hex values of every shade the page uses. */
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-cyan-200: #a5f3fc;
+  --color-cyan-300: #67e8f9;
+  --color-emerald-400: #34d399;
+  --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
+  --color-red-300: #fca5a5;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  --color-slate-950: #020617;
+  --color-violet-300: #c4b5fd;
+  --color-violet-400: #a78bfa;
+  --color-violet-500: #8b5cf6;
+  --color-zinc-100: #f4f4f5;
+  --color-zinc-200: #e4e4e7;
+  --color-zinc-300: #d4d4d8;
+  --color-zinc-400: #a1a1aa;
+  --color-zinc-500: #71717a;
+  --color-zinc-600: #52525b;
+  --color-zinc-700: #3f3f46;
+  --color-zinc-800: #27272a;
+  --color-gray-200: #e5e7eb;
+  --color-gray-400: #9ca3af;
+}
+
+/* v3 put the space-y gap on top of every child after the first; v4 puts it under every child but
+   the last, so a hidden last child (class "hidden") leaves a gap at the bottom of the card. This
+   restores v3: the built-in v4 rule is :where()-wrapped (no specificity), so these win. Children of
+   space-y containers must not carry their own bottom margins (none do). */
+@utility space-y-* {
+  & > * {
+    margin-bottom: 0;
+  }
+  & > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * --value(number));
+  }
+}
+
+/* v3 defaults that v4 changed. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* From the page's former inline <style>. Layered so utilities still win, as they did with the CDN. */
+@layer base {
+  html,
+  body {
+    background-color: #09090b;
+    color: #f4f4f5;
+    font-family: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  a:focus-visible {
+    outline: 2px solid #8b5cf6;
+    outline-offset: 2px;
+  }
+}
+@keyframes stripeMove {
+  from { background-position: 0 0; }
+  to { background-position: 36px 0; }
+}
+@layer components {
+  .quiz-striped-bar {
+    background-image: repeating-linear-gradient(-55deg, #8b5cf6 0px, #8b5cf6 9px, #a78bfa 9px, #a78bfa 18px);
+    background-size: 36px 36px;
+    animation: stripeMove 1.2s linear infinite;
+  }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+}
