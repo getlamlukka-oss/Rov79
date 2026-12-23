@@ -10,6 +10,8 @@
 #
 #   SITE_ADDRESS=queue.example.com ROV79_DIST=/srv/rov79/dist caddy run --config deploy/Caddyfile
 #
+# For a server, run it under systemd with the backend units: deploy/README.md.
+#
 # The CSP and other headers live here only: `npm run dev` sends none, so check CSP changes against
 # a build served through this file.
 

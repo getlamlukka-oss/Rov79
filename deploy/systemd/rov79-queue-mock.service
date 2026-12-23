@@ -1,0 +1,43 @@
+# The mock upstream the queue backend talks to, on 127.0.0.1:9999. It keeps its state (quotas,
+# points) in memory: a restart resets it. It writes no files, so it runs as a throwaway user.
+
+[Unit]
+Description=Rov79 queue backend mock upstream (loopback)
+Documentation=https://github.com/getlamlukka-oss/Rov79/blob/main/deploy/README.md
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/srv/rov79-queue
+Environment=MOCK_UPSTREAM_PORT=9999
+ExecStart=/usr/bin/node mock-upstream.js
+Restart=on-failure
+RestartSec=2s
+
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
