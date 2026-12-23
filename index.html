@@ -402,6 +402,27 @@ const API_BASE_URL = "";
 
           <!-- ================= TAB 2: GARENA LOGIN (Matches Screenshot 2) ================= -->
           <section id="tab-login" class="tab-panel hidden space-y-4 sm:space-y-5" aria-label="ลงชื่อเข้าใช้ Garena">
+            <!-- Website account on the queue backend (live mode only) -->
+            <div id="site-auth-card" class="hidden max-w-lg mx-auto rounded-2xl bg-surface border border-accent/30 p-5 sm:p-6 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-accent/15 border border-accent/35 flex items-center justify-center text-violet-300">
+                    <span data-icon="key-round" class="w-4 h-4"></span>
+                  </div>
+                  <span class="text-base font-bold text-white">บัญชีเว็บไซต์ (server)</span>
+                </div>
+                <button type="button" id="site-logout-btn" class="hidden min-h-[34px] px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-zinc-200">ออกจากระบบ</button>
+              </div>
+              <p id="site-auth-status" class="text-xs text-zinc-400 leading-relaxed">ล็อกอินด้วยบัญชีที่ผู้ดูแล server สร้างให้ (ไม่ใช่บัญชี Garena)</p>
+              <form id="site-login-form" class="space-y-3">
+                <label for="site-username" class="sr-only">ชื่อผู้ใช้เว็บไซต์</label>
+                <input id="site-username" type="text" autocomplete="username" placeholder="ชื่อผู้ใช้เว็บไซต์" class="w-full min-h-[48px] rounded-xl bg-obsidian border border-white/10 focus:border-accent px-4 text-sm text-white placeholder:text-zinc-500 transition-colors" />
+                <label for="site-password" class="sr-only">รหัสผ่านเว็บไซต์</label>
+                <input id="site-password" type="password" autocomplete="current-password" placeholder="รหัสผ่านเว็บไซต์" class="w-full min-h-[48px] rounded-xl bg-obsidian border border-white/10 focus:border-accent px-4 text-sm text-white placeholder:text-zinc-500 transition-colors" />
+                <button type="submit" id="site-login-btn" class="w-full min-h-[48px] rounded-2xl bg-accent hover:bg-accent-hover text-white font-bold text-sm transition-colors disabled:opacity-60">เข้าสู่ระบบเว็บไซต์</button>
+              </form>
+            </div>
+
             <div class="max-w-lg mx-auto rounded-2xl bg-surface border border-white/[0.1] p-5 sm:p-6 space-y-5 shadow-2xl shadow-black/40">
               <!-- Garena Header + Live Counters -->
               <div class="flex items-center justify-between gap-2">
@@ -418,10 +439,10 @@ const API_BASE_URL = "";
                 </div>
               </div>
 
-              <h2 class="text-center text-lg sm:text-xl font-bold text-white">ลงชื่อเข้าใช้</h2>
+              <h2 id="garena-login-heading" class="text-center text-lg sm:text-xl font-bold text-white">ลงชื่อเข้าใช้</h2>
 
               <!-- Single / Batch Switcher -->
-              <div class="grid grid-cols-2 gap-2.5" role="tablist">
+              <div id="login-mode-switcher" class="grid grid-cols-2 gap-2.5" role="tablist">
                 <button type="button" data-login-mode="single" role="tab" aria-selected="true" class="login-mode-btn min-h-[42px] rounded-xl text-sm font-semibold bg-garena/15 border border-garena/55 text-red-100 transition-colors">
                   บัญชีเดียว
                 </button>
@@ -487,7 +508,7 @@ const API_BASE_URL = "";
               </form>
 
               <p id="login-security-note" class="text-[11px] text-center text-zinc-500 leading-relaxed">
-                ไม่บันทึกรหัสผ่านในเบราว์เซอร์ · โหมดจริงส่งไปยัง server.js (POST /api/auth/login)
+                โหมด Demo: จำลองการลงชื่อเข้าใช้และสร้าง Token ตัวอย่างเท่านั้น ไม่ส่งรหัสผ่านออกภายนอก
               </p>
 
               <!-- Direct External OAuth Link + Optional Token Import -->
@@ -498,10 +519,11 @@ const API_BASE_URL = "";
                 </a>
 
                 <button type="button" id="toggle-token-import-btn" class="w-full text-xs text-zinc-400 hover:text-zinc-200 flex items-center justify-center gap-1.5 py-1">
-                  <span>หรือวาง access_token / OAuth URL โดยตรง</span>
+                  <span id="toggle-token-import-label">หรือวาง access_token / OAuth URL โดยตรง</span>
                   <span data-icon="chevron-down" class="w-3.5 h-3.5"></span>
                 </button>
                 <div id="token-import-drawer" class="hidden space-y-2.5">
+                  <p id="token-import-note" class="hidden text-[11px] text-amber-300/90 leading-relaxed">นำเข้าแล้ว server จะเริ่มตอบคำถามและแลกรางวัลตามแผนใน json/config.json ให้ทันที</p>
                   <textarea id="direct-token-textarea" rows="3" placeholder="user|token หรือ https://academy.rov.in.th/auth/callback/?access_token=..." class="w-full rounded-xl bg-obsidian border border-white/10 focus:border-accent px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500"></textarea>
                   <button type="button" id="direct-token-submit-btn" class="w-full min-h-[40px] rounded-xl bg-accent hover:bg-accent-hover text-xs font-semibold text-white transition-colors">
                     เพิ่มบัญชีจาก Token
@@ -598,7 +620,7 @@ const API_BASE_URL = "";
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                 <div>
                   <h2 class="text-base font-bold text-white">เชื่อมต่อเซิร์ฟเวอร์ (API URL)</h2>
-                  <p class="text-xs text-zinc-400">ระบุ URL ของ server.js เมื่อเปิดหน้านี้แยกจากโฮสต์เซิร์ฟเวอร์</p>
+                  <p class="text-xs text-zinc-400">เว้นว่าง = Same-Origin (เปิดผ่าน npm run dev:backend) — server ปฏิเสธคำขอที่มาจาก origin อื่น และ cookie ล็อกอินไม่ข้าม origin</p>
                 </div>
                 <span id="api-url-active-badge" class="text-[11px] font-mono text-zinc-400">ใช้งานอยู่: Same-Origin ("")</span>
               </div>
@@ -923,20 +945,7 @@ const API_BASE_URL = "";
         return valid;
       }
 
-      function extractTokenFromAuthResponse(payload, fallbackUsername = '') {
-        const data = payload && typeof payload === 'object' ? payload : {};
-        const callbackUrl = String(data.callback_url || data.redirect_url || data.oauth_url || '');
-        let token = String(data.access_token || data.token || data.jwt || data.session_token || '').trim();
-        if (!token && callbackUrl) {
-          const m = callbackUrl.match(/[?&#]access_token=([^&#\s]+)/i) || callbackUrl.match(/access_token=([^&#\s]+)/i);
-          if (m && m[1]) token = safeDecode(m[1]);
-        }
-        const captchaRequired = Boolean(data.captcha_required) || String(data.error || data.status || '').toUpperCase().includes('CAPTCHA');
-        const status = captchaRequired ? 'CAPTCHA_REQUIRED' : token ? 'SUCCESS' : String(data.status || 'READY').toUpperCase();
-        return { token, callback_url: callbackUrl, captcha_required: captchaRequired, status, message: String(data.message || data.error || ''), account_id: String(data.account_id || ''), username: String(data.username || fallbackUsername || '') };
-      }
-
-      // Passwords are posted to this base, so only an https origin (or a loopback host) is accepted.
+      // Tokens and website passwords are posted to this base, so only an https origin (or a loopback host) is accepted.
       // Returns '' for same-origin, the origin for a valid URL, or null when the URL must not be used.
       function normalizeApiBase(raw) {
         const s = String(raw || '').trim().replace(/\/+$/, '');
@@ -1054,9 +1063,9 @@ const API_BASE_URL = "";
           tgToken: '',
           tgChat: '',
         },
+        siteUser: null, // website account on the server (live mode)
       };
 
-      let eventSource = null;
       let pollTimer = null;
       let pollInFlight = false;
       let quizTimer = null;
@@ -1066,6 +1075,12 @@ const API_BASE_URL = "";
       let modeGen = 0;
       const MAX_HISTORY = 200;
       const MAX_EXTRACTED_TOKENS = 50;
+      const LIVE_POLL_MS = 2500;
+      // Live mode: the queue backend. Accounts removed on this page stay on the server.
+      const hiddenAccounts = new Set();
+      const liveKeys = new Map();
+      const quizTotals = new Map();
+      let liveJobsSig = '';
 
       function seedDemoData() {
         const now = Date.now();
@@ -1144,6 +1159,7 @@ const API_BASE_URL = "";
         ];
 
         state.captchaAlert = { required: false, message: '' };
+        state.rewardsConfig.selected_ids = ['rw_skin_ticket', 'rw_exp_2x_1d', 'rw_hero_box'];
       }
 
       // ================= LOGGING & TOASTS =================
@@ -1233,8 +1249,10 @@ const API_BASE_URL = "";
         const ct = res.headers.get('content-type') || '';
         if (!res.ok) {
           let errMsg = `HTTP ${res.status}`;
-          try { if (ct.includes('application/json')) { const j = await res.json(); errMsg = j.error || j.message || errMsg; } } catch {}
-          throw new Error(errMsg);
+          let code = '';
+          try { if (ct.includes('application/json')) { const j = await res.json(); errMsg = j.error || j.message || errMsg; code = j.status || ''; } } catch {}
+          // `answered`: the server handled the request (below 500), so repeating it is a new action.
+          throw Object.assign(new Error(errMsg), { httpStatus: res.status, code, answered: res.status < 500 });
         }
         if (!ct.includes('application/json')) throw new Error('เซิร์ฟเวอร์ไม่ได้ตอบกลับเป็น JSON');
         return res.json();
@@ -1246,8 +1264,8 @@ const API_BASE_URL = "";
         let label = 'Demo Mode';
         let cls = 'text-gold';
         if (!state.demoMode) {
-          if (state.streamMode === 'sse') { label = 'Real-time (SSE)'; cls = 'text-emerald-400'; }
-          else if (state.streamMode === 'polling') { label = 'Polling (3s)'; cls = 'text-amber-400'; }
+          if (state.streamMode === 'polling') { label = `เชื่อมต่อ server (ทุก ${LIVE_POLL_MS / 1000}s)`; cls = 'text-emerald-400'; }
+          else if (state.streamMode === 'signin') { label = 'ต้องล็อกอินเว็บไซต์'; cls = 'text-amber-400'; }
           else { label = 'ไม่สามารถเชื่อมต่อ API'; cls = 'text-red-400'; }
         }
         document.getElementById('header-conn-mode').textContent = modeText;
@@ -1270,7 +1288,8 @@ const API_BASE_URL = "";
         const countEl = document.getElementById('account-pool-count');
         const rowEl = document.getElementById('account-chips-row');
         const selectAllBtn = document.getElementById('toggle-select-all-btn');
-        countEl.textContent = `${state.accounts.length}/${MAX_ACCOUNTS}`;
+        // The server keeps no account limit; the cap applies to demo mode only.
+        countEl.textContent = state.demoMode ? `${state.accounts.length}/${MAX_ACCOUNTS}` : `${state.accounts.length}`;
 
         const selectedCount = state.accounts.filter((a) => a.selected).length;
         selectAllBtn.textContent = selectedCount > 0 && selectedCount === state.accounts.length ? 'ไม่เลือกเลย' : 'เลือกทั้งหมด';
@@ -1286,7 +1305,7 @@ const API_BASE_URL = "";
           const masked = escapeHtml(maskUsername(acc.username));
           const initial = escapeHtml((acc.username || '?').charAt(0).toUpperCase());
           const isActive = acc.account_id === state.activeAccountId;
-          const statusColor = acc.status === 'READY' ? 'bg-gold' : acc.status === 'RUNNING' ? 'bg-cyanbtn' : acc.status === 'NEED_LOGIN' || acc.status === 'FAILED' ? 'bg-garena' : 'bg-emeraldok';
+          const statusColor = acc.status === 'READY' ? 'bg-gold' : acc.status === 'RUNNING' || acc.status === 'QUEUED' ? 'bg-cyanbtn' : acc.status === 'NEED_LOGIN' || acc.status === 'FAILED' ? 'bg-garena' : 'bg-emeraldok';
           return `
             <div class="min-h-[42px] pl-1.5 pr-2 rounded-full border ${isActive ? 'border-garena/55 bg-garena/[0.08]' : 'border-white/15 bg-obsidian'} inline-flex items-center gap-2 shrink-0 transition-colors">
               <button type="button" data-toggle-acc="${escapeHtml(acc.account_id)}" aria-label="เลือกบัญชี ${masked}" class="w-6 h-6 rounded-full flex items-center justify-center transition-colors ${acc.selected ? 'bg-emeraldok text-slate-950' : 'border border-zinc-600 text-transparent hover:border-zinc-400'}">
@@ -1313,11 +1332,12 @@ const API_BASE_URL = "";
         if (activeAcc) {
           avatarEl.textContent = (activeAcc.username || '?').charAt(0).toUpperCase();
           nameEl.textContent = maskUsername(activeAcc.username);
-          subEl.textContent = activeAcc.status === 'NEED_LOGIN' ? 'ต้องยืนยันตัวตน / ล็อกอินใหม่' : 'บัญชีที่กำลังใช้อยู่';
+          subEl.textContent = activeAcc.status === 'NEED_LOGIN' ? 'ต้องยืนยันตัวตน / ล็อกอินใหม่'
+            : activeAcc.status === 'FAILED' ? `งานล่าสุดล้มเหลว: ${activeAcc.last_error || '-'}` : 'บัญชีที่กำลังใช้อยู่';
         } else {
           avatarEl.textContent = '+';
           nameEl.textContent = 'ยังไม่มีบัญชี';
-          subEl.textContent = 'กดเพิ่มบัญชีเพื่อเข้าสู่ระบบ Garena';
+          subEl.textContent = state.demoMode ? 'กดเพิ่มบัญชีเพื่อเข้าสู่ระบบ Garena' : 'นำเข้า access_token ที่แท็บเข้าสู่ระบบ';
         }
       }
 
@@ -1364,7 +1384,7 @@ const API_BASE_URL = "";
         progWrap.classList.toggle('hidden', !showProg);
         const pct = calcQuizPercent(state.quiz.answered, state.quiz.total);
         document.getElementById('quiz-progress-bar').style.width = `${pct}%`;
-        document.getElementById('quiz-progress-caption').textContent = `${pct}% · ตอบคำถาม ${state.quiz.answered}/${state.quiz.total}`;
+        document.getElementById('quiz-progress-caption').textContent = `${pct}% · ${state.quiz.unitLabel || 'ตอบคำถาม'} ${state.quiz.answered}/${state.quiz.total}`;
 
         document.getElementById('quiz-idle-actions').classList.toggle('hidden', state.quiz.running);
         document.getElementById('quiz-running-actions').classList.toggle('hidden', !state.quiz.running);
@@ -1372,7 +1392,13 @@ const API_BASE_URL = "";
         const startBtn = document.getElementById('start-all-quiz-btn');
         startBtn.disabled = selectedCount === 0 || jobStartInFlight;
         document.getElementById('start-all-quiz-label').textContent = `ตอบคำถาม ทุกบัญชี (${selectedCount})`;
-        document.getElementById('quiz-running-title').textContent = `กำลังตอบ · เหลือ ${Math.max(1, state.quiz.remainingAccounts)} บัญชี`;
+        document.getElementById('quiz-running-title').textContent = state.demoMode
+          ? `กำลังตอบ · เหลือ ${Math.max(1, state.quiz.remainingAccounts)} บัญชี`
+          : `server กำลังทำ · เหลือ ${state.quiz.remainingAccounts} งาน`;
+        const stopBtn = document.getElementById('stop-quiz-btn');
+        stopBtn.disabled = !state.demoMode;
+        stopBtn.title = state.demoMode ? '' : 'server ไม่มีคำสั่งหยุดงาน';
+        stopBtn.classList.toggle('opacity-40', !state.demoMode);
 
         const capBanner = document.getElementById('home-captcha-banner');
         capBanner.classList.toggle('hidden', !state.captchaAlert.required);
@@ -1403,10 +1429,12 @@ const API_BASE_URL = "";
       function renderRoundSummaryCard() {
         const s = state.roundSummary;
         document.getElementById('round-summary-time').textContent = s.timestamp;
-        document.getElementById('stat-delta-answered').textContent = `+${s.answeredDelta}`;
-        document.getElementById('stat-delta-silver').textContent = `+${s.silverDelta}`;
-        document.getElementById('stat-delta-gold').textContent = `+${s.goldDelta}`;
-        document.getElementById('stat-delta-rewards').textContent = `+${s.rewardsDelta}`;
+        // null = not known (the server does not report the balance before a job), shown as a dash.
+        const delta = (v) => (v == null ? '—' : `+${v}`);
+        document.getElementById('stat-delta-answered').textContent = delta(s.answeredDelta);
+        document.getElementById('stat-delta-silver').textContent = delta(s.silverDelta);
+        document.getElementById('stat-delta-gold').textContent = delta(s.goldDelta);
+        document.getElementById('stat-delta-rewards').textContent = delta(s.rewardsDelta);
 
         document.querySelectorAll('.result-tab-btn').forEach((btn) => {
           const active = btn.getAttribute('data-result-tab') === state.resultTab;
@@ -1424,29 +1452,29 @@ const API_BASE_URL = "";
           const st = String(item.status || '').toUpperCase();
           const ok = st === 'SUCCESS';
           const insuff = st === 'INSUFFICIENT';
-          const statusText = ok ? 'แลกสำเร็จ' : insuff ? 'แต้มไม่พอ' : 'แลกไม่สำเร็จ';
+          const statusText = item.statusText || (ok ? 'แลกสำเร็จ' : insuff ? 'แต้มไม่พอ' : 'แลกไม่สำเร็จ');
           const statusCls = ok ? 'text-emerald-400' : insuff ? 'text-amber-400' : 'text-red-400';
           const rowBorder = ok ? 'border-white/[0.08]' : insuff ? 'border-gold/30 bg-gold/[0.04]' : 'border-garena/30';
           return `
             <div class="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-obsidian border ${rowBorder} flex items-center justify-between gap-2 text-xs sm:text-sm">
               <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
                 <span class="font-semibold text-white truncate">${escapeHtml(item.name)}</span>
-                <span class="font-mono text-xs ${item.currency === 'GOLD' ? 'text-gold' : 'text-zinc-400'} tabular-nums">${escapeHtml(item.cost)} ${escapeHtml(item.currency === 'GOLD' ? 'Gold' : 'Silver')}</span>
+                <span class="font-mono text-xs ${item.currency === 'GOLD' ? 'text-gold' : 'text-zinc-400'} tabular-nums">${escapeHtml(item.cost)} ${escapeHtml(item.currency === 'GOLD' ? 'Gold' : item.currency === 'SILVER' ? 'Silver' : '')}</span>
               </div>
               <span class="inline-flex items-center gap-1 font-semibold text-xs ${statusCls} whitespace-nowrap shrink-0">
                 ${svgIcon(ok ? 'check-circle' : 'alert-triangle', 'w-3.5 h-3.5')}
-                <span>${statusText}</span>
+                <span>${escapeHtml(statusText)}</span>
               </span>
             </div>
           `;
         }).join('');
 
-        document.getElementById('total-silver-val').textContent = s.totalSilver.toLocaleString('en-US');
-        document.getElementById('total-gold-val').textContent = s.totalGold.toLocaleString('en-US');
+        document.getElementById('total-silver-val').textContent = Number(s.totalSilver || 0).toLocaleString('en-US');
+        document.getElementById('total-gold-val').textContent = Number(s.totalGold || 0).toLocaleString('en-US');
         document.getElementById('total-answered-val').textContent = `${s.answeredToday}/${s.answeredTotal}`;
 
         document.getElementById('result-panel-history').innerHTML = state.history.slice(0, 4).map((h) => {
-          const ok = String(h.status || '').toUpperCase() === 'SUCCESS';
+          const badge = historyBadge(h.status);
           return `
             <div class="rounded-xl bg-obsidian border border-white/[0.07] px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs">
               <div class="min-w-0 space-y-0.5">
@@ -1456,14 +1484,43 @@ const API_BASE_URL = "";
                 </div>
                 <div class="text-zinc-400 truncate">${escapeHtml(h.detail || '')}</div>
               </div>
-              <span class="font-mono font-semibold shrink-0 ${ok ? 'text-emerald-400' : 'text-red-400'}">${ok ? 'สำเร็จ' : 'ล้มเหลว'}</span>
+              <span class="font-mono font-semibold shrink-0 ${badge.cls}">${badge.text}</span>
             </div>
           `;
         }).join('');
       }
 
+      function historyBadge(status) {
+        const st = String(status || '').toUpperCase();
+        if (st === 'SUCCESS') return { text: 'สำเร็จ', cls: 'text-emerald-400' };
+        if (st === 'PARTIAL') return { text: 'บางส่วน', cls: 'text-amber-400' };
+        return { text: 'ล้มเหลว', cls: 'text-red-400' };
+      }
+
       function renderLoginTab() {
-        const running = state.quiz.running ? Math.max(1, state.accounts.filter((a) => a.selected).length) : 0;
+        // Live mode signs in to the server's website account; Garena passwords are never sent anywhere.
+        const live = !state.demoMode;
+        document.getElementById('site-auth-card').classList.toggle('hidden', !live);
+        ['garena-login-heading', 'login-mode-switcher', 'garena-login-form', 'login-security-note'].forEach((id) => {
+          document.getElementById(id).classList.toggle('hidden', live);
+        });
+        document.getElementById('token-import-note').classList.toggle('hidden', !live);
+        document.getElementById('toggle-token-import-label').textContent = live ? 'นำเข้า access_token / OAuth URL เข้า server' : 'หรือวาง access_token / OAuth URL โดยตรง';
+        if (live) {
+          const signedIn = Boolean(state.siteUser);
+          document.getElementById('site-login-form').classList.toggle('hidden', signedIn);
+          document.getElementById('site-logout-btn').classList.toggle('hidden', !signedIn);
+          document.getElementById('site-auth-status').textContent = signedIn
+            ? `เข้าสู่ระบบเป็น ${state.siteUser.username}${state.siteUser.role === 'admin' ? ' (ผู้ดูแล)' : ''}`
+            : 'ล็อกอินด้วยบัญชีที่ผู้ดูแล server สร้างให้ (ไม่ใช่บัญชี Garena)';
+          document.getElementById('token-import-drawer').classList.toggle('hidden', !signedIn);
+        }
+        // Live mode keeps the token box open (it is the only way to add an account); demo keeps the toggle.
+        document.getElementById('toggle-token-import-btn').classList.toggle('hidden', live);
+
+        const running = live
+          ? state.accounts.filter((a) => a.status === 'RUNNING').length
+          : state.quiz.running ? Math.max(1, state.accounts.filter((a) => a.selected).length) : 0;
         const queued = state.accounts.filter((a) => a.status === 'QUEUED').length;
         document.getElementById('login-running-count').textContent = String(running);
         document.getElementById('login-queued-count').textContent = String(queued);
@@ -1478,9 +1535,7 @@ const API_BASE_URL = "";
         });
         document.getElementById('garena-submit-label').textContent = isBatch ? 'เข้าสู่ระบบและดึง Token ทั้งหมด' : 'เข้าสู่ระบบ Garena';
         document.getElementById('garena-submit-btn').disabled = state.loginFetching;
-        document.getElementById('login-security-note').textContent = state.demoMode
-          ? 'โหมด Demo: จำลองการลงชื่อเข้าใช้และสร้าง Token ตัวอย่างเท่านั้น ไม่ส่งรหัสผ่านออกภายนอก'
-          : 'ไม่บันทึกรหัสผ่านในเบราว์เซอร์ · โหมดจริงส่งไปยัง server.js (POST /api/auth/login)';
+        document.getElementById('login-security-note').textContent = 'โหมด Demo: จำลองการลงชื่อเข้าใช้และสร้าง Token ตัวอย่างเท่านั้น ไม่ส่งรหัสผ่านออกภายนอก';
 
         const ta = document.getElementById('login-batch-textarea');
         const dd = document.getElementById('login-batch-dedupe');
@@ -1531,6 +1586,12 @@ const API_BASE_URL = "";
         document.getElementById('budget-silver').value = String(state.rewardsConfig.budget_silver);
         document.getElementById('budget-gold').value = String(state.rewardsConfig.budget_gold);
         document.getElementById('skip-insufficient-checkbox').checked = Boolean(state.rewardsConfig.skip_if_insufficient);
+        // The server's own plan (json/config.json) and the upstream's limits decide what is bought.
+        ['budget-silver', 'budget-gold', 'skip-insufficient-checkbox'].forEach((id) => {
+          const el = document.getElementById(id);
+          el.disabled = !state.demoMode;
+          el.title = state.demoMode ? '' : 'โหมด LIVE: server ใช้แผนใน json/config.json และโควตาของระบบปลายทาง';
+        });
 
         const selSet = new Set(state.rewardsConfig.selected_ids || []);
         document.getElementById('rewards-catalog-grid').innerHTML = state.rewardsCatalog.map((item) => {
@@ -1541,7 +1602,7 @@ const API_BASE_URL = "";
                 <input type="checkbox" data-toggle-reward="${escapeHtml(item.reward_id)}" ${checked ? 'checked' : ''} class="mt-0.5 h-4 w-4 rounded accent-amber-500 shrink-0" />
                 <div class="min-w-0">
                   <div class="text-sm font-semibold text-white truncate">${escapeHtml(item.name)}</div>
-                  <div class="text-xs font-mono ${item.currency === 'GOLD' ? 'text-gold' : 'text-zinc-400'}">${escapeHtml(item.cost)} ${escapeHtml(item.currency)}</div>
+                  <div class="text-xs font-mono ${item.currency === 'GOLD' ? 'text-gold' : 'text-zinc-400'}">${escapeHtml(item.cost)} ${escapeHtml(item.currency || '')}</div>
                 </div>
               </div>
               <span class="text-[11px] font-mono text-zinc-500 shrink-0">เหลือ ${escapeHtml(item.stock)}</span>
@@ -1562,7 +1623,7 @@ const API_BASE_URL = "";
           return;
         }
         container.innerHTML = list.map((h) => {
-          const ok = String(h.status || '').toUpperCase() === 'SUCCESS';
+          const badge = historyBadge(h.status);
           return `
             <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
               <div class="min-w-0 space-y-0.5">
@@ -1573,7 +1634,7 @@ const API_BASE_URL = "";
                 </div>
                 <div class="text-xs text-zinc-400">${escapeHtml(h.detail || '')}</div>
               </div>
-              <span class="font-mono text-xs font-semibold shrink-0 ${ok ? 'text-emerald-400' : 'text-red-400'}">${ok ? 'สำเร็จ' : 'ล้มเหลว'}</span>
+              <span class="font-mono text-xs font-semibold shrink-0 ${badge.cls}">${badge.text}</span>
             </div>
           `;
         }).join('');
@@ -1704,38 +1765,46 @@ const API_BASE_URL = "";
           return;
         }
 
-        // A second click while the first request is in flight would queue every account twice.
+        // A second click while the first requests are in flight would queue every account twice.
         if (jobStartInFlight) return;
         jobStartInFlight = true;
-        const startBtn = document.getElementById('start-all-quiz-btn');
-        startBtn.disabled = true;
-        apiRequest('/api/jobs/start', {
-          method: 'POST',
-          body: JSON.stringify({ account_ids: selected.map((a) => a.account_id) }),
-        }).then(() => {
-          state.quiz.running = true;
-          state.quiz.step = 3;
-          state.quiz.headline = 'กำลังทำแบบทดสอบ...';
-          showToast(`เริ่มคิวงาน ${selected.length} บัญชีแล้ว`, 'success');
-        }).catch((err) => {
-          showToast(`เริ่มงานไม่สำเร็จ: ${err.message}`, 'error');
-        }).finally(() => {
+        document.getElementById('start-all-quiz-btn').disabled = true;
+        (async () => {
+          const jobIds = [];
+          const failed = [];
+          // One job per account; jobs that share a token run one after another on the server.
+          for (const acc of selected) {
+            try {
+              const r = await liveAct('/api/quiz/answer', { account: acc.account_id, auto_redeem: Boolean(state.rewardsConfig.auto_exchange) });
+              if (r.job_id) jobIds.push(r.job_id);
+            } catch (err) {
+              if (handleLiveAuthError(err)) return;
+              failed.push(`${maskUsername(acc.username)}: ${err.message}`);
+              // A full queue refuses the rest too.
+              if (err.httpStatus === 429 || err.httpStatus === 503) break;
+            }
+          }
+          if (jobIds.length) state.liveBatch = jobIds;
+          if (failed.length) {
+            failed.forEach((f) => addLog('ERROR', `เข้าคิวไม่สำเร็จ ${f}`));
+            showToast(`เข้าคิว ${jobIds.length}/${selected.length} บัญชี · ไม่สำเร็จ: ${failed[0]}`, jobIds.length ? 'warning' : 'error');
+          } else {
+            showToast(`เข้าคิว ${jobIds.length} บัญชีแล้ว`, 'success');
+          }
+          try { await refreshLive(); } catch (err) { handleLiveAuthError(err); }
+        })().finally(() => {
           jobStartInFlight = false;
           renderAll();
         });
       }
 
       async function stopQuizRunner() {
-        stopQuizTimer();
-        // In live mode the jobs run on the server: only report "stopped" once the server says so.
+        // The server has no stop command: a queued job runs to the end, so say so instead of faking it.
         if (!state.demoMode) {
-          try {
-            await apiRequest('/api/jobs/stop', { method: 'POST' });
-          } catch (err) {
-            showToast(`หยุดไม่สำเร็จ — งานบน server ยังทำงานอยู่: ${err.message}`, 'error');
-            return;
-          }
+          showToast('server ไม่มีคำสั่งหยุดงาน — งานที่เข้าคิวแล้วจะทำจนจบ', 'warning');
+          return;
         }
+        stopQuizTimer();
         state.quiz.running = false;
         state.quiz.headline = 'หยุดการทำงานชั่วคราว';
         renderAll();
@@ -1778,99 +1847,258 @@ const API_BASE_URL = "";
           return true;
         }
 
-        try {
-          setP(1, `ส่งคำขอไปที่ ${buildApiUrl('/api/auth/login')}`);
-          const raw = await apiRequest('/api/auth/login', {
-            method: 'POST',
-            body: JSON.stringify({ username, password, mode: 'credentials', auto_queue: false }),
+        // Live mode: the server takes tokens only (นำเข้า Token); Garena passwords are never sent.
+        setP(4, 'โหมด LIVE ไม่รับรหัสผ่าน Garena — ใช้นำเข้า access_token แทน', 'error');
+        return false;
+      }
+
+      // ================= LIVE: queue backend (same origin, cookie session) =================
+      // The server keeps the accounts (one per imported token, named jwt-<hash>), runs the jobs and
+      // answers by website session cookie. This page only reads it by polling /api/jobs and /api/history.
+      const JOB_TYPE_TH = { daily_quiz: 'ตอบคำถาม + แลกรางวัล', answer: 'ส่งคำตอบ', redeem: 'แลกรางวัล' };
+      const JOB_STEP_TH = {
+        queued: 'รอคิว', auth_callback: 'กำลัง login', user: 'กำลัง login', quiz: 'กำลังทำแบบทดสอบ',
+        answer: 'กำลังตอบคำถาม', rewards: 'กำลังดูของรางวัล', redeem: 'กำลังแลกรางวัล', done: 'เสร็จ',
+      };
+      const isJobDone = (j) => ['completed', 'partial', 'failed'].includes(j.status);
+
+      function jobStepIndex(job) {
+        if (isJobDone(job)) return 4;
+        if (job.status === 'queued' || job.step === 'queued') return 1;
+        if (job.step === 'auth_callback' || job.step === 'user') return 2;
+        return 3;
+      }
+
+      function formatPoints(p) {
+        if (!p || typeof p !== 'object') return '';
+        return `${Number(p.silver || 0).toLocaleString('en-US')} Silver / ${Number(p.gold || 0).toLocaleString('en-US')} Gold`;
+      }
+
+      function formatRewardCost(cost) {
+        const parts = [];
+        if (cost && Number(cost.silver)) parts.push(`${cost.silver} Silver`);
+        if (cost && Number(cost.gold)) parts.push(`${cost.gold} Gold`);
+        return parts.join(' + ') || 'ฟรี';
+      }
+
+      // Balance of the active account: the newest reading wins, from a finished job or a rewards read.
+      let liveBalanceAt = 0;
+      let lastExchangeLines = [];
+      let liveDataSig = '';
+      function setLiveBalance(account, points, at) {
+        if (!points || account !== state.activeAccountId || at < liveBalanceAt) return;
+        liveBalanceAt = at;
+        state.roundSummary.totalSilver = Number(points.silver || 0);
+        state.roundSummary.totalGold = Number(points.gold || 0);
+      }
+
+      function liveAccountName(account) {
+        const job = (state.liveJobs || []).find((j) => j.account === account && j.result && j.result.user);
+        return job ? job.result.user : account;
+      }
+
+      // Newest job first: the first job seen for an account is its latest.
+      function deriveLiveAccounts(jobs, latestAccount) {
+        const prev = new Map(state.accounts.map((a) => [a.account_id, a]));
+        const latestByAccount = new Map();
+        jobs.forEach((j) => { if (j.account && !latestByAccount.has(j.account)) latestByAccount.set(j.account, j); });
+        if (latestAccount && !latestByAccount.has(latestAccount)) latestByAccount.set(latestAccount, null);
+        const statusOf = (j) => {
+          if (!j) return 'READY';
+          if (j.status === 'queued') return 'QUEUED';
+          if (j.status === 'running') return 'RUNNING';
+          if (j.status === 'failed') return 'FAILED';
+          return 'DONE';
+        };
+        const list = [];
+        latestByAccount.forEach((job, account) => {
+          if (hiddenAccounts.has(account)) return;
+          const old = prev.get(account);
+          list.push({
+            account_id: account,
+            username: liveAccountName(account),
+            status: statusOf(job),
+            selected: old ? old.selected : true,
+            token: '',
+            updated_at: job ? Date.parse(job.finishedAt || job.createdAt) || Date.now() : Date.now(),
+            last_error: (job && job.error) || '',
           });
-          const norm = extractTokenFromAuthResponse(raw, username);
-          if (norm.captcha_required) {
-            state.captchaAlert = { required: true, message: norm.message || `${shownName} ติด CAPTCHA_REQUIRED` };
-            setP(3, state.captchaAlert.message, 'error');
-            return false;
-          }
-          // The server must name the account: /api/jobs/start sends these ids back to it.
-          if (!norm.account_id) {
-            setP(4, 'server ไม่ได้ส่ง account_id กลับมา จึงไม่เพิ่มบัญชี', 'error');
-            showToast(`ล็อกอิน ${shownName}: server ไม่ได้ส่ง account_id กลับมา`, 'error');
-            return false;
-          }
-          const name = norm.username || username;
-          const accObj = { account_id: norm.account_id, username: name, status: 'READY', selected: true, token: norm.token, updated_at: Date.now(), last_error: '' };
-          const existIdx = state.accounts.findIndex((a) => a.account_id === norm.account_id || a.username.toLowerCase() === name.toLowerCase());
-          if (existIdx >= 0) {
-            state.accounts[existIdx] = accObj;
-          } else if (state.accounts.length < MAX_ACCOUNTS) {
-            state.accounts.push(accObj);
-          } else {
-            setP(4, `บัญชีเต็ม ${MAX_ACCOUNTS} แล้ว ไม่ได้เพิ่ม ${shownName}`, 'error');
-            return false;
-          }
-          state.activeAccountId = norm.account_id;
-          if (norm.token) addExtracted({ username: name, token: norm.token, status: 'SUCCESS', revealed: false });
-          setP(4, 'เข้าสู่ระบบสำเร็จ', 'success');
-          return true;
-        } catch (err) {
-          setP(3, err.message || 'ล็อกอินไม่สำเร็จ', 'error');
-          showToast(`ล็อกอิน ${shownName} ไม่สำเร็จ: ${err.message}`, 'error');
-          return false;
+        });
+        return list;
+      }
+
+      function exchangeLinesToResults(lines) {
+        return (Array.isArray(lines) ? lines : []).map((l) => {
+          const item = state.rewardsCatalog.find((r) => r.reward_id === l.reward_id);
+          const ok = l.redeemed >= l.requested;
+          const insufficient = /insufficient/.test(String(l.reason || ''));
+          const reason = l.reason === 'quota_exceeded' ? 'ครบโควตา' : insufficient ? 'แต้มไม่พอ' : (l.reason || '');
+          return {
+            reward_id: l.reward_id,
+            name: l.name || l.reward_id,
+            cost: item ? item.cost : '',
+            currency: '',
+            status: ok ? 'SUCCESS' : insufficient ? 'INSUFFICIENT' : 'REJECTED',
+            statusText: ok ? `ได้ ${l.redeemed} ชิ้น` : `ได้ ${l.redeemed}/${l.requested}${reason ? ` · ${reason}` : ''}`,
+          };
+        });
+      }
+
+      function historyEntryToRow(h) {
+        const at = Date.parse(h.at) || Date.now();
+        if (h.action === 'import') {
+          return { ref: '#import', username: h.token || 'token', status: 'SUCCESS', timestamp: at, detail: `นำเข้า token · เข้าคิว ${h.count || 1} งาน` };
+        }
+        const status = h.status === 'completed' ? 'SUCCESS' : h.status === 'partial' ? 'PARTIAL' : 'FAILED';
+        const got = (Array.isArray(h.redeemed) ? h.redeemed : []).filter((l) => l.redeemed).map((l) => `${l.name || l.reward_id} ×${l.redeemed}`);
+        const detail = [
+          JOB_TYPE_TH[h.type] || h.type,
+          h.answered !== undefined && `ตอบถูก ${h.correct || 0}/${h.answered}`,
+          got.length && `ได้ ${got.join(', ')}`,
+          h.points && `เหลือ ${formatPoints(h.points)}`,
+          h.error,
+        ].filter(Boolean).join(' · ');
+        return { ref: `#${h.type || h.action}`, username: h.account ? liveAccountName(h.account) : '-', status, timestamp: at, detail };
+      }
+
+      function applyLiveJobs(jobs, latestAccount) {
+        state.liveJobs = jobs;
+        state.accounts = deriveLiveAccounts(jobs, latestAccount);
+        if (!state.accounts.some((a) => a.account_id === state.activeAccountId)) {
+          state.activeAccountId = state.accounts[0] ? state.accounts[0].account_id : '';
+        }
+
+        // The home card follows the jobs this page started; with none, whatever the server is running.
+        const batchIds = new Set(state.liveBatch || []);
+        let watched = batchIds.size ? jobs.filter((j) => batchIds.has(j.id)) : jobs.filter((j) => !isJobDone(j));
+        if (!watched.length && jobs.length) watched = [jobs[0]];
+        const open = watched.filter((j) => !isJobDone(j));
+        const done = watched.filter(isJobDone);
+        state.quiz.unitLabel = 'งานเสร็จ';
+        state.quiz.total = watched.length;
+        state.quiz.answered = done.length;
+        state.quiz.remainingAccounts = open.length;
+        state.quiz.running = open.length > 0;
+        state.quiz.refCode = watched[0] ? String(watched[0].id).slice(0, 8) : '--------';
+        if (open.length) {
+          const lead = open.reduce((a, b) => (jobStepIndex(b) < jobStepIndex(a) ? b : a));
+          state.quiz.step = jobStepIndex(lead);
+          state.quiz.headline = `${JOB_STEP_TH[lead.step] || lead.status} · ${maskUsername(liveAccountName(lead.account))}`;
+        } else if (done.length) {
+          const count = (st) => done.filter((j) => j.status === st).length;
+          state.quiz.step = 4;
+          state.quiz.headline = `เสร็จ: สำเร็จ ${count('completed')} · บางส่วน ${count('partial')} · ล้มเหลว ${count('failed')}`;
+        } else {
+          state.quiz.step = 1;
+          state.quiz.headline = state.accounts.length ? 'พร้อมเริ่ม — เลือกบัญชีแล้วกดตอบคำถาม' : 'ยังไม่มีบัญชีบน server — นำเข้า Token ที่แท็บเข้าสู่ระบบ';
+        }
+
+        // Latest finished job: what the round got. The server does not report the balance before
+        // the quiz, so the silver/gold earned stay unknown (null).
+        const last = done.slice().sort((a, b) => Date.parse(b.finishedAt || 0) - Date.parse(a.finishedAt || 0))[0];
+        if (last) {
+          const r = last.result || {};
+          const lines = Array.isArray(r.redeemed) ? r.redeemed : [];
+          state.roundSummary.timestamp = formatShortThaiTime(Date.parse(last.finishedAt) || Date.now());
+          state.roundSummary.answeredDelta = done.reduce((n, j) => n + Number((j.result || {}).answered || 0), 0);
+          state.roundSummary.silverDelta = null;
+          state.roundSummary.goldDelta = null;
+          state.roundSummary.rewardsDelta = done.reduce((n, j) => n + ((j.result || {}).redeemed || []).reduce((m, l) => m + Number(l.redeemed || 0), 0), 0);
+          setLiveBalance(last.account, r.points, Date.parse(last.finishedAt) || 0);
+          lastExchangeLines = lines;
+          state.latestExchangeResults = exchangeLinesToResults(lines);
+          if (last.status === 'failed' && last.error) state.quiz.headline = `ล้มเหลว: ${last.error}`;
         }
       }
 
-      // ================= LIVE SSE / POLLING =================
+      // Catalog, balance and quiz count come from the upstream through the server, so they are read
+      // when a job ends or the active account changes, not on every poll.
+      async function loadLiveAccountDetails(gen = modeGen) {
+        const account = state.activeAccountId;
+        if (!account) { state.rewardsCatalog = []; return; }
+        const q = `?account=${encodeURIComponent(account)}`;
+        const askedAt = Date.now();
+        const [rw, qz] = await Promise.allSettled([apiRequest(`/api/rewards${q}`), apiRequest(`/api/quiz${q}`)]);
+        if (gen !== modeGen || account !== state.activeAccountId) return;
+        if (rw.status === 'fulfilled') {
+          state.rewardsCatalog = (rw.value.rewards || []).map((r) => ({
+            reward_id: r.id,
+            name: r.name,
+            cost: formatRewardCost(r.cost),
+            currency: '',
+            stock: r.quota === null || r.quota === undefined ? 'ไม่จำกัด' : Math.max(0, r.quota - Number(r.redeemed || 0)),
+          }));
+          setLiveBalance(account, rw.value.points, askedAt);
+          const ids = new Set(state.rewardsCatalog.map((r) => r.reward_id));
+          state.rewardsConfig.selected_ids = (state.rewardsConfig.selected_ids || []).filter((id) => ids.has(id));
+        } else {
+          addLog('WARN', `อ่านของรางวัลของ ${maskUsername(liveAccountName(account))} ไม่ได้: ${rw.reason.message}`);
+        }
+        if (qz.status === 'fulfilled') {
+          const quizzes = qz.value.quizzes || [];
+          state.roundSummary.answeredToday = quizzes.filter((x) => x.answered).length;
+          state.roundSummary.answeredTotal = quizzes.length;
+        }
+      }
+
+      function handleLiveAuthError(err) {
+        if (err && err.httpStatus === 401) {
+          stopRealtime();
+          state.siteUser = null;
+          state.streamMode = 'signin';
+          clearToLiveState();
+          renderAll();
+          showToast('เซสชันเว็บไซต์หมดอายุ — ล็อกอินใหม่ที่แท็บเข้าสู่ระบบ', 'warning');
+          return true;
+        }
+        return false;
+      }
+
+      async function refreshLive(gen = modeGen, { details = false } = {}) {
+        const [jobsRes, histRes, authRes] = await Promise.all([
+          apiRequest('/api/jobs', { timeoutMs: 5000 }),
+          apiRequest('/api/history', { timeoutMs: 5000 }),
+          apiRequest('/api/auth/status', { timeoutMs: 5000 }).catch(() => null),
+        ]);
+        if (gen !== modeGen || state.demoMode) return;
+        // Nothing new: leave the DOM alone, so a click or an edit in progress is not cut off.
+        const dataSig = JSON.stringify([jobsRes, histRes, authRes, state.liveBatch]);
+        if (!details && dataSig === liveDataSig) {
+          if (state.streamMode !== 'polling') { state.streamMode = 'polling'; renderHeader(); }
+          return;
+        }
+        liveDataSig = dataSig;
+        const prevActive = state.activeAccountId;
+        const jobs = Array.isArray(jobsRes.jobs) ? jobsRes.jobs : [];
+        applyLiveJobs(jobs, authRes && authRes.token && authRes.token.present ? authRes.token.account : '');
+        state.history = (Array.isArray(histRes.history) ? histRes.history : []).slice(0, MAX_HISTORY).map(historyEntryToRow);
+        const sig = `${jobs.filter((j) => j.finishedAt).length}:${(jobs[0] || {}).id}:${(jobs[0] || {}).status}`;
+        if (prevActive !== state.activeAccountId) liveBalanceAt = 0;
+        if (details || sig !== liveJobsSig || prevActive !== state.activeAccountId) {
+          liveJobsSig = sig;
+          await loadLiveAccountDetails(gen);
+          if (gen !== modeGen) return;
+          // Exchange rows show costs from the catalog just read.
+          state.latestExchangeResults = exchangeLinesToResults(lastExchangeLines);
+        }
+        state.streamMode = 'polling';
+        renderLive();
+      }
+
+      // Everything the server's data feeds; settings and the log keep what the user is typing.
+      function renderLive() {
+        renderHeader();
+        renderAccountsStrip();
+        renderHomeStatusCard();
+        renderRoundSummaryCard();
+        renderLoginTab();
+        renderRewardsTab();
+        renderHistoryTab();
+      }
+
       function stopRealtime() {
-        if (eventSource) { try { eventSource.close(); } catch {} eventSource = null; }
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         pollInFlight = false;
-      }
-
-      function applyLiveStatus(data) {
-        if (state.demoMode || !data || typeof data !== 'object') return;
-        if (typeof data.running === 'boolean') state.quiz.running = data.running;
-        if (data.ref_code) state.quiz.refCode = String(data.ref_code);
-        if (Array.isArray(data.active_jobs) && data.active_jobs.length) {
-          const j = data.active_jobs[0];
-          state.quiz.step = Number(j.step) || state.quiz.step;
-          state.quiz.headline = j.step_label || state.quiz.headline;
-        }
-        renderHeader();
-        renderHomeStatusCard();
-      }
-
-      // Live mode must not keep the demo seed: the demo account would be sent to /api/jobs/start.
-      function clearToLiveState() {
-        state.accounts = [];
-        state.activeAccountId = '';
-        state.extractedTokens = [];
-        state.latestExchangeResults = [];
-        state.rewardsCatalog = [];
-        state.history = [];
-        state.captchaAlert = { required: false, message: '' };
-        state.quiz = { running: false, step: 1, headline: 'รอข้อมูลจาก server', refCode: '--------', answered: 0, total: 0, remainingAccounts: 0 };
-        state.roundSummary = { timestamp: '-', answeredDelta: 0, silverDelta: 0, goldDelta: 0, rewardsDelta: 0, totalSilver: 0, totalGold: 0, answeredToday: 0, answeredTotal: 0 };
-      }
-
-      function pickList(payload, key) {
-        if (Array.isArray(payload)) return payload;
-        if (payload && Array.isArray(payload.items)) return payload.items;
-        if (payload && Array.isArray(payload[key])) return payload[key];
-        return null;
-      }
-
-      async function loadLiveData(gen = modeGen) {
-        const statusData = await apiRequest('/api/jobs/status');
-        if (gen !== modeGen) return;
-        applyLiveStatus(statusData);
-        try {
-          const items = pickList(await apiRequest('/api/rewards/catalog'), 'catalog');
-          if (gen === modeGen && items) state.rewardsCatalog = items;
-        } catch {}
-        try {
-          const items = pickList(await apiRequest('/api/history'), 'history');
-          if (gen === modeGen && items) state.history = items.slice(0, MAX_HISTORY);
-        } catch {}
-        if (gen === modeGen) renderAll();
       }
 
       function startPolling() {
@@ -1879,65 +2107,69 @@ const API_BASE_URL = "";
         renderHeader();
         pollTimer = setInterval(async () => {
           // Skip a tick while the last request is still out: no pile-up, no stale reply landing last.
-          if (state.demoMode || pollInFlight) return;
+          if (state.demoMode || pollInFlight || !state.siteUser) return;
           pollInFlight = true;
           const gen = modeGen;
           try {
-            const data = await apiRequest('/api/jobs/status', { timeoutMs: 2500 });
-            if (gen !== modeGen) return;
-            applyLiveStatus(data);
-            state.streamMode = 'polling';
-          } catch {
-            if (gen === modeGen) state.streamMode = 'offline';
+            await refreshLive(gen);
+          } catch (err) {
+            if (gen === modeGen && !handleLiveAuthError(err)) { state.streamMode = 'offline'; renderHeader(); }
           } finally {
             pollInFlight = false;
-            if (gen === modeGen) renderHeader();
           }
-        }, 3000);
+        }, LIVE_POLL_MS);
       }
 
-      function connectSSE() {
-        stopRealtime();
-        if (typeof EventSource === 'undefined') { startPolling(); return; }
+      // Live mode must not keep the demo seed: the demo account would be sent to the server.
+      function clearToLiveState() {
+        state.accounts = [];
+        state.activeAccountId = '';
+        state.extractedTokens = [];
+        state.latestExchangeResults = [];
+        state.rewardsCatalog = [];
+        state.history = [];
+        state.liveJobs = [];
+        state.liveBatch = [];
+        liveJobsSig = '';
+        liveDataSig = '';
+        liveBalanceAt = 0;
+        lastExchangeLines = [];
+        state.captchaAlert = { required: false, message: '' };
+        state.quiz = { running: false, step: 1, headline: 'รอข้อมูลจาก server', refCode: '--------', answered: 0, total: 0, remainingAccounts: 0, unitLabel: 'งานเสร็จ' };
+        state.roundSummary = { timestamp: '-', answeredDelta: 0, silverDelta: null, goldDelta: null, rewardsDelta: 0, totalSilver: 0, totalGold: 0, answeredToday: 0, answeredTotal: 0 };
+      }
+
+      // Signed in: load and poll. Signed out: show the website login and send nothing else.
+      async function connectLive(gen = modeGen) {
+        const me = await apiRequest('/api/account/me');
+        if (gen !== modeGen) return;
+        state.siteUser = me && me.user ? me.user : null;
+        if (!state.siteUser) {
+          state.streamMode = 'signin';
+          renderAll();
+          switchTab('login');
+          return;
+        }
+        await refreshLive(gen, { details: true });
+        if (gen !== modeGen) return;
+        startPolling();
+      }
+
+      // A request that may already have counted (lost reply, timeout, 5xx) is retried with the same
+      // Idempotency-Key, so the server runs it once; once the server has answered, the key is spent.
+      function newIdempotencyKey() {
+        return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      }
+      async function liveAct(path, body) {
+        const id = path + JSON.stringify(body);
+        if (!liveKeys.has(id)) liveKeys.set(id, newIdempotencyKey());
         try {
-          const es = new EventSource(buildApiUrl('/api/events'));
-          eventSource = es;
-          // Ignore events from a stream that is no longer the current one, or that arrive in demo mode.
-          const live = () => eventSource === es && !state.demoMode;
-          es.onopen = () => { if (!live()) return; state.streamMode = 'sse'; renderHeader(); };
-          es.addEventListener('status', (e) => { if (!live()) return; try { applyLiveStatus(JSON.parse(e.data)); } catch {} });
-          es.addEventListener('history', (e) => {
-            if (!live()) return;
-            try {
-              state.history.unshift(JSON.parse(e.data));
-              if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
-              renderRoundSummaryCard();
-              renderHistoryTab();
-            } catch {}
-          });
-          es.addEventListener('exchange', (e) => {
-            if (!live()) return;
-            try {
-              const d = JSON.parse(e.data);
-              if (Array.isArray(d.results)) state.latestExchangeResults = d.results;
-              renderRoundSummaryCard();
-            } catch {}
-          });
-          es.addEventListener('daily_reset', () => {
-            if (!live()) return;
-            state.roundSummary.answeredToday = 0;
-            renderRoundSummaryCard();
-            showToast('รีเซ็ตสถิติรายวันเรียบร้อยแล้ว', 'info');
-          });
-          // EventSource retries by itself after a blip; fall back to polling only once it gives up.
-          es.onerror = () => {
-            if (!live()) return;
-            if (es.readyState === EventSource.CLOSED) { startPolling(); return; }
-            state.streamMode = 'offline';
-            renderHeader();
-          };
-        } catch {
-          startPolling();
+          const data = await apiRequest(path, { method: 'POST', body: JSON.stringify(body), headers: { 'Idempotency-Key': liveKeys.get(id) } });
+          liveKeys.delete(id);
+          return data;
+        } catch (err) {
+          if (err.answered) liveKeys.delete(id);
+          throw err;
         }
       }
 
@@ -1958,16 +2190,94 @@ const API_BASE_URL = "";
         state.streamMode = 'offline';
         renderAll();
         try {
-          await loadLiveData(gen);
+          await connectLive(gen);
           if (gen !== modeGen) return;
-          connectSSE();
-          showToast('เชื่อมต่อ server.js จริงแล้ว', 'success');
+          showToast(state.siteUser ? 'เชื่อมต่อ server แล้ว' : 'เชื่อมต่อ server แล้ว — ล็อกอินบัญชีเว็บไซต์ก่อน', state.siteUser ? 'success' : 'info');
         } catch (err) {
           if (gen !== modeGen) return;
           state.streamMode = 'offline';
           renderAll();
-          showToast(`เชื่อมต่อ server.js ไม่สำเร็จ: ${err.message}`, 'error');
+          showToast(`เชื่อมต่อ server ไม่สำเร็จ: ${err.message}`, 'error');
         }
+      }
+
+      function focusAddAccount() {
+        switchTab('login');
+        if (state.demoMode) { setTimeout(() => document.getElementById('login-username')?.focus(), 120); return; }
+        if (!state.siteUser) { setTimeout(() => document.getElementById('site-username')?.focus(), 120); return; }
+        document.getElementById('token-import-drawer').classList.remove('hidden');
+        setTimeout(() => document.getElementById('direct-token-textarea')?.focus(), 120);
+      }
+
+      // Each token becomes a server account (jwt-<hash>) and is queued for the daily quiz at once.
+      function importTokensLive() {
+        if (!state.siteUser) { showToast('ล็อกอินบัญชีเว็บไซต์ก่อน', 'warning'); return; }
+        const ta = document.getElementById('direct-token-textarea');
+        const tokens = Array.from(new Set(parseAccountLines(ta.value).map((p) => p.token)));
+        if (!tokens.length) { showToast('ไม่พบ Token ที่ถูกต้อง', 'warning'); return; }
+        const btn = document.getElementById('direct-token-submit-btn');
+        openConfirm('นำเข้า Token เข้า server', `นำเข้า ${tokens.length} token — server จะเริ่มตอบคำถามและแลกรางวัลตามแผนของ server ทันที`, async () => {
+          btn.disabled = true;
+          const jobIds = [];
+          const failed = [];
+          try {
+            for (const token of tokens) {
+              try {
+                const r = await liveAct('/api/jobs/import', { jwt_token: token });
+                jobIds.push(...(r.job_ids || []));
+              } catch (err) {
+                if (handleLiveAuthError(err)) return;
+                failed.push(err.message);
+                if (err.httpStatus === 429 || err.httpStatus === 503) break;
+              }
+            }
+            // Clear only what went in: a failed line stays for another try.
+            if (!failed.length) ta.value = '';
+            if (jobIds.length) state.liveBatch = jobIds;
+            failed.forEach((m) => addLog('ERROR', `นำเข้า token ไม่สำเร็จ: ${m}`));
+            showToast(failed.length ? `นำเข้า ${jobIds.length}/${tokens.length} · ไม่สำเร็จ: ${failed[0]}` : `นำเข้า ${jobIds.length} token และเข้าคิวแล้ว`, failed.length ? (jobIds.length ? 'warning' : 'error') : 'success');
+            try { await refreshLive(modeGen, { details: true }); } catch (err) { handleLiveAuthError(err); }
+            if (jobIds.length) switchTab('home');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      }
+
+      // Spends points: one confirmed click is one redeem per account, retried with the same key.
+      function redeemSelectedLive() {
+        if (!state.siteUser) { showToast('ล็อกอินบัญชีเว็บไซต์ก่อน', 'warning'); return; }
+        const ids = new Set(state.rewardsCatalog.map((r) => r.reward_id));
+        const items = (state.rewardsConfig.selected_ids || []).filter((id) => ids.has(id)).map((id) => ({ reward_id: id, quantity: 1 }));
+        const accounts = state.accounts.filter((a) => a.selected);
+        if (!items.length) { showToast('กรุณาเลือกของรางวัลอย่างน้อย 1 รายการ', 'warning'); return; }
+        if (!accounts.length) { showToast('กรุณาเลือกบัญชีอย่างน้อย 1 บัญชี', 'warning'); return; }
+        const btn = document.getElementById('run-exchange-now-btn');
+        openConfirm('ยืนยันแลกรางวัลจริง', `แลก ${items.length} รายการ × 1 ชิ้น ให้ ${accounts.length} บัญชี — ใช้แต้มจริงบน server`, async () => {
+          btn.disabled = true;
+          const jobIds = [];
+          const failed = [];
+          try {
+            for (const acc of accounts) {
+              try {
+                const r = await liveAct('/api/rewards/redeem', { account: acc.account_id, items });
+                if (r.job_id) jobIds.push(r.job_id);
+              } catch (err) {
+                if (handleLiveAuthError(err)) return;
+                failed.push(`${maskUsername(acc.username)}: ${err.message}`);
+                if (err.httpStatus === 429 || err.httpStatus === 503) break;
+              }
+            }
+            if (jobIds.length) state.liveBatch = jobIds;
+            failed.forEach((f) => addLog('ERROR', `แลกรางวัลไม่สำเร็จ ${f}`));
+            state.resultTab = 'exchange';
+            showToast(failed.length ? `ส่งแลก ${jobIds.length}/${accounts.length} บัญชี · ไม่สำเร็จ: ${failed[0]}` : `ส่งคำขอแลก ${jobIds.length} บัญชีเข้าคิวแล้ว`, failed.length ? 'warning' : 'success');
+            try { await refreshLive(); } catch (err) { handleLiveAuthError(err); }
+            switchTab('home');
+          } finally {
+            btn.disabled = false;
+          }
+        });
       }
 
       // ================= EVENTS =================
@@ -2016,8 +2326,7 @@ const API_BASE_URL = "";
         // Account Strip events
         document.getElementById('account-chips-row').addEventListener('click', (e) => {
           if (e.target.closest('#chip-add-account-btn')) {
-            switchTab('login');
-            setTimeout(() => document.getElementById('login-username')?.focus(), 120);
+            focusAddAccount();
             return;
           }
           const toggle = e.target.closest('[data-toggle-acc]');
@@ -2030,16 +2339,19 @@ const API_BASE_URL = "";
           if (focus) {
             state.activeAccountId = focus.getAttribute('data-focus-acc');
             renderAccountsStrip();
+            if (!state.demoMode) refreshLive(modeGen, { details: true }).catch((err) => { if (!handleLiveAuthError(err)) showToast(err.message, 'error'); });
             return;
           }
           const rm = e.target.closest('[data-remove-acc]');
           if (rm) {
             const id = rm.getAttribute('data-remove-acc');
+            // The server has no delete: in live mode the account is only hidden on this page.
+            if (!state.demoMode) hiddenAccounts.add(id);
             state.accounts = state.accounts.filter((a) => a.account_id !== id);
             if (state.activeAccountId === id) state.activeAccountId = state.accounts[0]?.account_id || '';
             renderAccountsStrip();
             renderHomeStatusCard();
-            showToast('นำบัญชีออกจากรายการแล้ว', 'info');
+            showToast(state.demoMode ? 'นำบัญชีออกจากรายการแล้ว' : 'ซ่อนบัญชีจากหน้านี้แล้ว — token ยังอยู่บน server', 'info');
           }
         });
 
@@ -2049,10 +2361,7 @@ const API_BASE_URL = "";
           renderAccountsStrip();
           renderHomeStatusCard();
         });
-        document.getElementById('switch-account-btn').addEventListener('click', () => {
-          switchTab('login');
-          setTimeout(() => document.getElementById('login-username')?.focus(), 120);
-        });
+        document.getElementById('switch-account-btn').addEventListener('click', focusAddAccount);
 
         // Main subtabs
         document.querySelectorAll('.main-subtab-btn').forEach((btn) => {
@@ -2068,7 +2377,8 @@ const API_BASE_URL = "";
             showToast('รีเฟรชสถานะล่าสุดแล้ว (Demo)', 'info');
             return;
           }
-          try { await loadLiveData(); showToast('อัปเดตสถานะจาก server.js แล้ว', 'success'); } catch (err) { showToast(err.message, 'error'); }
+          if (!state.siteUser) { switchTab('login'); showToast('ล็อกอินบัญชีเว็บไซต์ก่อน', 'warning'); return; }
+          try { await refreshLive(modeGen, { details: true }); showToast('อัปเดตสถานะจาก server แล้ว', 'success'); } catch (err) { if (!handleLiveAuthError(err)) showToast(err.message, 'error'); }
         });
 
         document.getElementById('start-all-quiz-btn').addEventListener('click', startQuizRunner);
@@ -2102,7 +2412,9 @@ const API_BASE_URL = "";
           state.rewardsConfig.budget_gold = Number(document.getElementById('budget-gold').value) || 0;
           state.rewardsConfig.skip_if_insufficient = document.getElementById('skip-insufficient-checkbox').checked;
           if (!state.demoMode) {
-            try { await apiRequest('/api/rewards/config', { method: 'POST', body: JSON.stringify(state.rewardsConfig) }); } catch (err) { showToast(err.message, 'error'); return; }
+            // No config endpoint on the server: the switch and the picks apply to this page's next start/redeem.
+            showToast('บันทึกในหน้านี้แล้ว — แผนแลกอัตโนมัติจริงอยู่ที่ json/config.json ของ server (สวิตช์นี้แค่เปิด/ปิดแผนนั้นตอนกดเริ่ม)', 'info');
+            return;
           }
           showToast('บันทึกการตั้งค่ารางวัลเรียบร้อยแล้ว', 'success');
         };
@@ -2113,11 +2425,7 @@ const API_BASE_URL = "";
           renderRewardsTab();
         });
         document.getElementById('run-exchange-now-btn').addEventListener('click', () => {
-          // This button only simulates: in live mode it must not show made-up results as real ones.
-          if (!state.demoMode) {
-            showToast('โหมด LIVE ยังไม่มีคำสั่งแลกรางวัลกับ server — ไม่ได้แลกอะไร', 'warning');
-            return;
-          }
+          if (!state.demoMode) { redeemSelectedLive(); return; }
           const selectedItems = state.rewardsCatalog.filter((r) => state.rewardsConfig.selected_ids.includes(r.reward_id));
           if (!selectedItems.length) { showToast('กรุณาเลือกของรางวัลอย่างน้อย 1 รายการ', 'warning'); return; }
           let sB = Number(document.getElementById('budget-silver').value) || 0;
@@ -2164,6 +2472,7 @@ const API_BASE_URL = "";
 
         document.getElementById('garena-login-form').addEventListener('submit', async (e) => {
           e.preventDefault();
+          if (!state.demoMode) return; // hidden in live mode; never send Garena passwords to the server
           if (state.loginFetching) return;
           state.loginFetching = true;
           renderLoginTab();
@@ -2218,11 +2527,7 @@ const API_BASE_URL = "";
           document.getElementById('token-import-drawer').classList.toggle('hidden');
         });
         document.getElementById('direct-token-submit-btn').addEventListener('click', () => {
-          // Tokens pasted here stay in this page: the server never receives them, so live jobs cannot use them.
-          if (!state.demoMode) {
-            showToast('โหมด LIVE ยังไม่รองรับการนำเข้า Token (server ไม่ได้รับ Token จากหน้านี้)', 'warning');
-            return;
-          }
+          if (!state.demoMode) { importTokensLive(); return; }
           const parsed = parseAccountLines(document.getElementById('direct-token-textarea').value);
           if (!parsed.length) { showToast('ไม่พบ Token ที่ถูกต้อง', 'warning'); return; }
           const known = new Set(state.accounts.map((a) => a.token));
@@ -2264,6 +2569,40 @@ const API_BASE_URL = "";
           renderLoginTab();
         });
 
+        // Website account (live mode)
+        document.getElementById('site-login-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (state.demoMode) return;
+          const btn = document.getElementById('site-login-btn');
+          const username = document.getElementById('site-username').value.trim();
+          const pwdEl = document.getElementById('site-password');
+          if (!username || !pwdEl.value) { showToast('กรอกชื่อผู้ใช้และรหัสผ่านเว็บไซต์ให้ครบ', 'warning'); return; }
+          btn.disabled = true;
+          const gen = modeGen;
+          try {
+            await apiRequest('/api/account/login', { method: 'POST', body: JSON.stringify({ username, password: pwdEl.value }) });
+            pwdEl.value = '';
+            if (gen !== modeGen) return;
+            await connectLive(gen);
+            if (gen === modeGen && state.siteUser) { showToast(`เข้าสู่ระบบเว็บไซต์เป็น ${state.siteUser.username}`, 'success'); switchTab('home'); }
+          } catch (err) {
+            pwdEl.value = '';
+            showToast(`ล็อกอินเว็บไซต์ไม่สำเร็จ: ${err.message}`, 'error');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+        document.getElementById('site-logout-btn').addEventListener('click', async () => {
+          if (state.demoMode) return;
+          try { await apiRequest('/api/account/logout', { method: 'POST', body: '{}' }); } catch (err) { showToast(`ออกจากระบบไม่สำเร็จ: ${err.message}`, 'error'); return; }
+          stopRealtime();
+          state.siteUser = null;
+          state.streamMode = 'signin';
+          clearToLiveState();
+          renderAll();
+          showToast('ออกจากระบบเว็บไซต์แล้ว', 'info');
+        });
+
         // History filter
         document.querySelectorAll('.hist-filter-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -2280,9 +2619,7 @@ const API_BASE_URL = "";
         document.getElementById('save-system-btn').addEventListener('click', async () => {
           state.systemConfig.start = document.getElementById('tw-start').value;
           state.systemConfig.end = document.getElementById('tw-end').value;
-          if (!state.demoMode) {
-            try { await apiRequest('/api/config/system', { method: 'POST', body: JSON.stringify(state.systemConfig) }); } catch (err) { showToast(err.message, 'error'); return; }
-          }
+          if (!state.demoMode) { showToast('โหมด LIVE: ตั้งค่าระบบอยู่ที่ json/config.json ของ server — หน้านี้ไม่ได้ส่งอะไรไป', 'warning'); return; }
           showToast('บันทึกตั้งค่าระบบเรียบร้อยแล้ว', 'success');
         });
         document.getElementById('save-webhooks-btn').addEventListener('click', async () => {
@@ -2291,9 +2628,7 @@ const API_BASE_URL = "";
             tgToken: document.getElementById('wh-tg-token').value.trim(),
             tgChat: document.getElementById('wh-tg-chat').value.trim(),
           };
-          if (!state.demoMode) {
-            try { await apiRequest('/api/config/notifications', { method: 'POST', body: JSON.stringify(state.webhooks) }); } catch (err) { showToast(err.message, 'error'); return; }
-          }
+          if (!state.demoMode) { showToast('โหมด LIVE: server ไม่มีระบบแจ้งเตือน — หน้านี้ไม่ได้ส่ง webhook ไปที่ไหน', 'warning'); return; }
           showToast('บันทึกการแจ้งเตือนเรียบร้อยแล้ว', 'success');
         });
 
@@ -2314,8 +2649,8 @@ const API_BASE_URL = "";
         document.getElementById('api-url-test-btn').addEventListener('click', async () => {
           const val = document.getElementById('api-url-input').value.trim().replace(/\/+$/, '');
           try {
-            await apiRequest('/api/jobs/status', {}, val);
-            showToast('เชื่อมต่อ server.js สำเร็จ', 'success');
+            await apiRequest('/api/account/me', {}, val);
+            showToast('เชื่อมต่อ server สำเร็จ', 'success');
           } catch (err) {
             showToast(`ทดสอบไม่ผ่าน: ${err.message}`, 'error');
           }
@@ -2347,17 +2682,16 @@ const API_BASE_URL = "";
         if (!state.demoMode) {
           const gen = modeGen;
           try {
-            await loadLiveData(gen);
+            await connectLive(gen);
             if (gen !== modeGen) return;
-            connectSSE();
-            addLog('SUCCESS', 'เชื่อมต่อ server.js สำเร็จ');
+            addLog(state.siteUser ? 'SUCCESS' : 'INFO', state.siteUser ? `เชื่อมต่อ server สำเร็จ (${state.siteUser.username})` : 'เชื่อมต่อ server แล้ว — รอล็อกอินบัญชีเว็บไซต์');
             return;
           } catch (err) {
             if (gen !== modeGen) return;
             // Stay in live mode and say so: switching to demo quietly would show made-up numbers as real.
             state.streamMode = 'offline';
             renderAll();
-            addLog('ERROR', `เชื่อมต่อ server.js ไม่สำเร็จ: ${err.message} — ยังอยู่ในโหมด LIVE กดสลับเป็น Demo ได้ที่มุมขวาบน`);
+            addLog('ERROR', `เชื่อมต่อ server ไม่สำเร็จ: ${err.message} — ยังอยู่ในโหมด LIVE กดสลับเป็น Demo ได้ที่มุมขวาบน`);
             return;
           }
         }

@@ -2,9 +2,39 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type ProxyOptions} from 'vite';
+
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+const isLoopbackAddress = (addr?: string) =>
+  !!addr && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(addr);
+
+// Live mode talks to the queue backend through this proxy (set QUEUE_BACKEND_URL).
+// The backend refuses a request whose Origin is not its own host, so the proxy rewrites Origin,
+// but only for this dev server's own page: a page on another site keeps its Origin and is refused.
+function backendProxy(target: string): Record<string, ProxyOptions> {
+  const url = new URL(target);
+  if (!LOOPBACK.has(url.hostname)) {
+    throw new Error('QUEUE_BACKEND_URL must be a loopback address, e.g. http://127.0.0.1:8080');
+  }
+  return {
+    '/api': {
+      target: url.origin,
+      changeOrigin: true,
+      // Website sessions and upstream tokens live behind /api: keep it to this machine even when
+      // the dev server listens on 0.0.0.0.
+      bypass: (req) => (isLoopbackAddress(req.socket.remoteAddress) ? undefined : false),
+      configure: (proxy) => {
+        proxy.on('proxyReq', (proxyReq, req) => {
+          const origin = req.headers.origin;
+          if (origin && origin === `http://${req.headers.host}`) proxyReq.setHeader('origin', url.origin);
+        });
+      },
+    },
+  };
+}
 
 export default defineConfig(() => {
+  const backend = process.env.QUEUE_BACKEND_URL;
   return {
     plugins: [
       react(),
@@ -45,6 +75,7 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      proxy: backend ? backendProxy(backend) : undefined,
     },
   };
 });
