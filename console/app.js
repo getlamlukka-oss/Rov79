@@ -292,6 +292,8 @@ const MAX_EXTRACTED_TOKENS = 50;
 const LIVE_POLL_MS = 2500;
 // Live mode: the queue backend. Accounts removed on this page stay on the server.
 const hiddenAccounts = new Set();
+// Jobs from imports on this page: the reply has no account name, so the account is unhidden once its job is listed.
+const importedJobIds = new Set();
 const liveKeys = new Map();
 const quizTotals = new Map();
 let liveJobsSig = '';
@@ -1047,12 +1049,13 @@ async function performLogin(username, password, label = '') {
   };
 
   if (state.demoMode) {
-    setP(1, 'กำลังเปิดหน้า Garena OAuth (Demo)...');
-    await sleep(320);
-    setP(2, 'กำลังยืนยันบัญชีผู้ใช้ (Demo)...');
-    await sleep(360);
-    setP(3, 'กำลังตรวจสอบสิทธิ์เซสชัน...');
-    await sleep(320);
+    const gen = modeGen;
+    const steps = [['กำลังเปิดหน้า Garena OAuth (Demo)...', 320], ['กำลังยืนยันบัญชีผู้ใช้ (Demo)...', 360], ['กำลังตรวจสอบสิทธิ์เซสชัน...', 320]];
+    for (let i = 0; i < steps.length; i += 1) {
+      setP(i + 1, steps[i][0]);
+      await sleep(steps[i][1]);
+      if (gen !== modeGen) { state.loginFetchProgress = null; return false; }
+    }
     const token = `demo_rov_tok_${Date.now().toString(36)}_${Math.random().toString(16).slice(2, 8)}`;
     const existIdx = state.accounts.findIndex((a) => a.username.toLowerCase() === username.toLowerCase());
     const id = existIdx >= 0 ? state.accounts[existIdx].account_id : `acc_${Date.now()}_${Math.floor(Math.random() * 999)}`;
@@ -1194,6 +1197,7 @@ function historyEntryToRow(h) {
 
 function applyLiveJobs(jobs, latestAccount) {
   state.liveJobs = jobs;
+  jobs.forEach((j) => { if (j.account && importedJobIds.delete(j.id)) hiddenAccounts.delete(j.account); });
   state.accounts = deriveLiveAccounts(jobs, latestAccount);
   if (!state.accounts.some((a) => a.account_id === state.activeAccountId)) {
     setActiveAccount(state.accounts[0] ? state.accounts[0].account_id : '');
@@ -1276,6 +1280,8 @@ function endLiveSession() {
   modeGen += 1;
   stopRealtime();
   state.siteUser = null;
+  hiddenAccounts.clear();
+  importedJobIds.clear();
   state.streamMode = 'signin';
   clearToLiveState();
   renderAll();
@@ -1420,7 +1426,13 @@ async function connectLive(gen = modeGen) {
     switchTab('login');
     return;
   }
-  await refreshLive(gen, { details: true });
+  try {
+    await refreshLive(gen, { details: true });
+  } catch (err) {
+    // Signed in but the first load failed: poll anyway, or nothing would refresh the page later.
+    if (gen === modeGen) { startPolling(); state.streamMode = 'offline'; renderHeader(); }
+    throw err;
+  }
   if (gen !== modeGen) return;
   startPolling();
 }
@@ -1464,6 +1476,7 @@ async function setDemoMode(enabled) {
     return;
   }
   clearToLiveState();
+  state.siteUser = null;
   state.streamMode = 'offline';
   renderAll();
   try {
@@ -1507,6 +1520,7 @@ function importTokensLive() {
           const r = await liveAct('/api/jobs/import', { jwt_token: token });
           sent += 1;
           jobIds.push(...(r.job_ids || []));
+          (r.job_ids || []).forEach((id) => importedJobIds.add(id));
           // Clear only what went in: a failed line stays for another try.
           ta.value = ta.value.split(/\r?\n/).filter((line) => !parseAccountLines(line).some((p) => p.token === token)).join('\n');
           if (gen !== modeGen) { logSendingStopped(sent, tokens.length); return; }
@@ -1769,6 +1783,7 @@ function bindEvents() {
     if (!state.demoMode) return; // hidden in live mode; never send Garena passwords to the server
     if (state.loginFetching) return;
     state.loginFetching = true;
+    const gen = modeGen;
     renderLoginTab();
 
     if (state.loginMode === 'batch') {
@@ -1783,6 +1798,7 @@ function bindEvents() {
       let stoppedAt = 0;
       for (let i = 0; i < parsed.valid.length; i += 1) {
         if (await performLogin(parsed.valid[i].username, parsed.valid[i].password, `[${i + 1}/${parsed.valid.length}]`)) ok += 1;
+        if (gen !== modeGen) break;
         renderAccountsStrip();
         // CAPTCHA means the upstream has flagged these logins: trying the next account only makes it worse.
         if (state.captchaAlert.required) { stoppedAt = i + 1; break; }
@@ -1790,6 +1806,7 @@ function bindEvents() {
       document.getElementById('login-batch-textarea').value = '';
       state.loginFetching = false;
       renderAll();
+      if (gen !== modeGen) return;
       if (stoppedAt) {
         showToast(`หยุดที่บัญชี ${stoppedAt}/${parsed.valid.length} เพราะติด CAPTCHA — สำเร็จ ${ok} บัญชี ที่เหลือไม่ได้ลอง`, 'error');
         return;
@@ -1875,13 +1892,23 @@ function bindEvents() {
     const gen = modeGen;
     try {
       await apiRequest('/api/account/login', { method: 'POST', body: JSON.stringify({ username, password: pwdEl.value }) });
+    } catch (err) {
       pwdEl.value = '';
+      btn.disabled = false;
+      showToast(`ล็อกอินเว็บไซต์ไม่สำเร็จ: ${err.message}`, 'error');
+      return;
+    }
+    pwdEl.value = '';
+    try {
       if (gen !== modeGen) return;
       await connectLive(gen);
       if (gen === modeGen && state.siteUser) { showToast(`เข้าสู่ระบบเว็บไซต์เป็น ${state.siteUser.username}`, 'success'); switchTab('home'); }
     } catch (err) {
-      pwdEl.value = '';
-      showToast(`ล็อกอินเว็บไซต์ไม่สำเร็จ: ${err.message}`, 'error');
+      if (handleLiveAuthError(err, gen)) return;
+      state.streamMode = 'offline';
+      renderAll();
+      showToast(`ล็อกอินสำเร็จ แต่โหลดข้อมูลไม่ได้: ${err.message} — จะลองใหม่เอง`, 'warning');
+      scheduleReconnect(gen);
     } finally {
       btn.disabled = false;
     }
