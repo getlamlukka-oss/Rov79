@@ -11,6 +11,15 @@ export interface ParseResult {
   totalLines: number;
 }
 
+// A malformed %-escape must not throw out of a click handler.
+export function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export function parseAccountLines(rawText: string, dedupe = true): ParseResult {
   const lines = String(rawText || '')
     .split(/\r?\n/)
@@ -26,22 +35,26 @@ export function parseAccountLines(rawText: string, dedupe = true): ParseResult {
     let token = '';
     let source: ParsedAccountLine['token_source_label'] = 'TOKEN';
 
-    if (line.includes('|')) {
-      const parts = line.split('|');
-      username = parts[0].trim();
-      token = parts.slice(1).join('|').trim();
-      source = 'USER_TOKEN';
-    } else if (/^https?:\/\//i.test(line) || line.includes('access_token=')) {
+    let rest = line;
+    // A | inside a callback URL is part of the URL, not a user|token separator.
+    const sep = line.indexOf('|');
+    const named = sep >= 0 && !/^https?:\/\/|access_token=/i.test(line.slice(0, sep));
+    if (named) {
+      username = line.slice(0, sep).trim();
+      rest = line.slice(sep + 1).trim();
+    }
+
+    if (/^https?:\/\/|access_token=/i.test(rest)) {
       const match =
-        line.match(/[?&#]access_token=([^&#\s]+)/i) ||
-        line.match(/access_token=([^&#\s]+)/i);
+        rest.match(/[?&#]access_token=([^&#\s]+)/i) ||
+        rest.match(/access_token=([^&#\s]+)/i);
       if (match && match[1]) {
-        token = decodeURIComponent(match[1]);
+        token = safeDecode(match[1]);
         source = 'OAUTH_URL';
       }
-    } else if (line.length >= 16) {
-      token = line;
-      source = 'JWT_DIRECT';
+    } else if (named || rest.length >= 16) {
+      token = rest;
+      source = named ? 'USER_TOKEN' : 'JWT_DIRECT';
     }
 
     if (token && token.length >= 8) {
@@ -123,13 +136,11 @@ export function parseCredentialLines(rawText: string, dedupe = true): Credential
   let duplicateCount = 0;
 
   lines.forEach((line) => {
+    // Split at the leftmost separator, so a password may contain any of them.
     let sepIndex = -1;
     for (const sep of ['|', ':', ';', '\t']) {
       const idx = line.indexOf(sep);
-      if (idx > 0) {
-        sepIndex = idx;
-        break;
-      }
+      if (idx > 0 && (sepIndex === -1 || idx < sepIndex)) sepIndex = idx;
     }
     if (sepIndex <= 0) {
       invalidCount += 1;
@@ -169,13 +180,7 @@ export function extractTokenFromAuthResponse(payload: Record<string, unknown> | 
   let token = String(data.access_token || data.token || data.jwt || data.session_token || '').trim();
   if (!token && callbackUrl) {
     const m = callbackUrl.match(/[?&#]access_token=([^&#\s]+)/i) || callbackUrl.match(/access_token=([^&#\s]+)/i);
-    if (m && m[1]) {
-      try {
-        token = decodeURIComponent(m[1]);
-      } catch {
-        token = m[1];
-      }
-    }
+    if (m && m[1]) token = safeDecode(m[1]);
   }
   const captchaRequired = Boolean(data.captcha_required) || String(data.error || data.status || '').toUpperCase().includes('CAPTCHA');
   const rawStatus = String(data.status || '').toUpperCase();

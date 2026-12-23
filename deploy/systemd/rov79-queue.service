@@ -1,0 +1,56 @@
+# The queue backend behind deploy/Caddyfile. It listens on 127.0.0.1:8080, and its only upstream
+# is the local mock (rov79-queue-mock.service): it refuses any upstream that is not loopback.
+#
+# Layout (deploy/README.md): backend checkout at /srv/rov79-queue, owned by root; only data/ and
+# json/ belong to the rov79-queue user. Settings come from /etc/rov79/queue.env.
+
+[Unit]
+Description=Rov79 queue backend (loopback, behind Caddy)
+Documentation=https://github.com/getlamlukka-oss/Rov79/blob/main/deploy/README.md
+After=network.target rov79-queue-mock.service
+Wants=rov79-queue-mock.service
+
+[Service]
+Type=simple
+User=rov79-queue
+Group=rov79-queue
+WorkingDirectory=/srv/rov79-queue
+EnvironmentFile=/etc/rov79/queue.env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=2s
+# On SIGTERM the server gives running jobs 8 seconds to finish.
+TimeoutStopSec=15s
+UMask=0077
+
+# Only the state directories are writable; the code stays read-only to the service.
+ProtectSystem=strict
+ReadWritePaths=/srv/rov79-queue/data /srv/rov79-queue/json
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+# Loopback only, both ways: Caddy reaches it on 127.0.0.1, and it can reach nothing off the host.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RemoveIPC=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# No MemoryDenyWriteExecute: V8's JIT needs writable executable memory.
+
+[Install]
+WantedBy=multi-user.target

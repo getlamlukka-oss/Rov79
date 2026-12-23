@@ -1,0 +1,21 @@
+# Rov79 console and the queue backend on one origin (the backend refuses other origins, and its
+# session cookie only travels to its own origin).
+#
+#   SITE_ADDRESS   site name, e.g. queue.example.com (Caddy gets the certificate)
+#   ROV79_DIST     absolute path of the built console (npm run build -> dist/)
+#   QUEUE_BACKEND  backend address, default 127.0.0.1:8080; keep it on loopback
+#
+# Run the backend with PUBLIC_ORIGIN=https://<SITE_ADDRESS>: it then accepts that Host and Origin,
+# sets a Secure __Host- cookie and takes the client IP from the X-Forwarded-For entry Caddy adds.
+#
+#   SITE_ADDRESS=queue.example.com ROV79_DIST=/srv/rov79/dist caddy run --config deploy/Caddyfile
+#
+# For a server, run it under systemd with the backend units: deploy/README.md. For one person on
+# an Android phone: deploy/termux/.
+#
+# The headers, the /api proxy and the static files are in caddy/site.caddy. The CSP lives there
+# only: `npm run dev` sends none, so check CSP changes against a build served through Caddy.
+
+{$SITE_ADDRESS} {
+	import caddy/site.caddy
+}
