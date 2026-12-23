@@ -1,0 +1,2218 @@
+<!doctype html>
+<html lang="th" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>RoV Academy Automation — ตอบคำถามรูน</title>
+    <meta name="description" content="คอนโซลตอบคำถามรูน RoV Academy อัตโนมัติ รองรับหลายบัญชี Garena ติดตามสถานะ 4 ขั้นตอน และสรุปผลแลกรางวัลรอบล่าสุด" />
+    <meta property="og:title" content="RoV Academy Automation — ตอบคำถามรูน" />
+    <meta property="og:description" content="จัดการบัญชี Garena สั่งตอบคำถามรูนอัตโนมัติ และตั้งค่าแลกรางวัลในหน้าเดียว" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+const API_BASE_URL = "";
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              obsidian: '#09090b',
+              surface: '#121217',
+              surface2: '#17171f',
+              accent: '#7c3aed',
+              'accent-hover': '#6d28d9',
+              garena: '#e04545',
+              'garena-hover': '#c93838',
+              cyanbtn: '#18bdd8',
+              'cyanbtn-hover': '#0ea5c0',
+              emeraldok: '#10b981',
+              gold: '#f59e0b',
+            },
+            fontFamily: {
+              sans: ['"IBM Plex Sans Thai"', 'system-ui', '-apple-system', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      html, body {
+        background-color: #09090b;
+        color: #f4f4f5;
+        font-family: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+      @keyframes stripeMove {
+        from { background-position: 0 0; }
+        to { background-position: 36px 0; }
+      }
+      .quiz-striped-bar {
+        background-image: repeating-linear-gradient(
+          -55deg,
+          #8b5cf6 0px,
+          #8b5cf6 9px,
+          #a78bfa 9px,
+          #a78bfa 18px
+        );
+        background-size: 36px 36px;
+        animation: stripeMove 1.2s linear infinite;
+      }
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible {
+        outline: 2px solid #8b5cf6;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body class="bg-obsidian text-zinc-100 min-h-screen overflow-x-clip">
+    <div class="min-h-screen flex flex-col lg:flex-row">
+      <!-- Desktop Sidebar -->
+      <aside class="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-white/[0.08] bg-[#0c0c10] lg:sticky lg:top-0 lg:h-screen">
+        <div class="px-5 py-5 flex items-center gap-3 border-b border-white/[0.07]">
+          <div class="w-10 h-10 rounded-xl bg-accent/20 border border-accent/40 flex items-center justify-center text-violet-300 shrink-0">
+            <span data-icon="zap" class="w-5 h-5"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-white truncate">RoV Academy</div>
+            <div class="text-[11px] text-zinc-400 truncate">ตอบคำถามรูนอัตโนมัติ</div>
+          </div>
+        </div>
+
+        <nav class="flex-1 p-3 space-y-1" aria-label="เมนูหลัก">
+          <button type="button" data-nav-tab="home" class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium bg-accent/15 text-violet-300 transition-colors text-left">
+            <span class="nav-icon w-5 h-5 shrink-0"></span>
+            <span>หน้าหลักและสถานะ</span>
+          </button>
+          <button type="button" data-nav-tab="login" class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors text-left">
+            <span class="nav-icon w-5 h-5 shrink-0"></span>
+            <span>ลงชื่อเข้าใช้ Garena</span>
+          </button>
+          <button type="button" data-nav-tab="rewards" class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors text-left">
+            <span class="nav-icon w-5 h-5 shrink-0"></span>
+            <span>ตั้งค่าแลกรางวัล</span>
+          </button>
+          <button type="button" data-nav-tab="history" class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors text-left">
+            <span class="nav-icon w-5 h-5 shrink-0"></span>
+            <span>ผลแลกและประวัติ</span>
+          </button>
+          <button type="button" data-nav-tab="settings" class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors text-left">
+            <span class="nav-icon w-5 h-5 shrink-0"></span>
+            <span>ตั้งค่าและระบบ</span>
+          </button>
+        </nav>
+
+        <div class="p-3 border-t border-white/[0.07] space-y-2">
+          <button type="button" id="sidebar-guide-btn" class="w-full min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium text-zinc-200 bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] flex items-center justify-center gap-2 transition-colors">
+            <span data-icon="book-open" class="w-4 h-4 text-violet-300"></span>
+            <span>คู่มือ 4 ขั้นตอน</span>
+          </button>
+          <a href="https://academy.rov.in.th" target="_blank" rel="noopener noreferrer" class="w-full min-h-[38px] px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+            <span>academy.rov.in.th</span>
+            <span data-icon="external-link" class="w-3.5 h-3.5"></span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="flex-1 min-w-0 flex flex-col">
+        <!-- Sticky Compact Header (56px mobile) -->
+        <header class="sticky top-0 z-30 h-14 sm:h-16 bg-obsidian/90 backdrop-blur-md border-b border-white/[0.08] px-3.5 sm:px-6 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="lg:hidden w-8 h-8 rounded-lg bg-accent/20 border border-accent/40 flex items-center justify-center text-violet-300 shrink-0">
+              <span data-icon="zap" class="w-4 h-4"></span>
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-sm sm:text-base font-bold text-white truncate leading-tight">RoV Academy</h1>
+              <div class="hidden sm:flex items-center gap-1.5 text-[11px] font-mono text-zinc-400">
+                <span id="header-conn-mode">DEMO_MODE</span>
+                <span aria-hidden="true">·</span>
+                <span id="header-stream-status" class="text-gold">Demo Mode</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button type="button" id="header-guide-btn" class="min-h-[36px] px-2.5 sm:px-3 rounded-lg bg-surface hover:bg-surface2 border border-white/10 text-xs font-medium text-zinc-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap">
+              <span data-icon="book-open" class="w-3.5 h-3.5 text-violet-300"></span>
+              <span class="hidden sm:inline">คู่มือ</span>
+            </button>
+
+            <button type="button" id="demo-mode-toggle" role="switch" aria-checked="true" aria-label="Demo Mode (จำลองข้อมูล)" class="min-h-[36px] px-2.5 rounded-lg bg-surface border border-white/10 hover:border-white/20 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap">
+              <span id="demo-switch-track" class="relative inline-flex h-4 w-7 rounded-full bg-gold transition-colors">
+                <span id="demo-switch-thumb" class="inline-block h-3 w-3 rounded-full bg-white shadow transform translate-x-3.5 translate-y-0.5 transition-transform"></span>
+              </span>
+              <span class="text-xs font-medium text-zinc-200">Demo</span>
+            </button>
+
+            <button type="button" id="header-reset-btn" aria-label="Daily Reset" class="min-h-[36px] min-w-[36px] px-2 sm:px-3 rounded-lg bg-garena/10 hover:bg-garena/20 border border-garena/30 text-red-300 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap">
+              <span data-icon="rotate-ccw" class="w-3.5 h-3.5"></span>
+              <span class="hidden md:inline">Daily Reset</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Mobile Sub-status Strip (in-flow, not sticky) -->
+        <div class="sm:hidden px-3.5 py-1.5 bg-[#0d0d12] border-b border-white/[0.06] flex items-center justify-between text-[11px] font-mono">
+          <div class="flex items-center gap-1.5 text-zinc-400">
+            <span id="mobile-conn-mode">DEMO_MODE</span>
+            <span aria-hidden="true">·</span>
+            <span id="mobile-stream-status" class="text-gold">Demo Mode</span>
+          </div>
+          <span id="mobile-ref-badge" class="text-zinc-500">#7df8f847</span>
+        </div>
+
+        <!-- Main Workspace Content -->
+        <main class="flex-1 w-full max-w-4xl mx-auto px-3.5 sm:px-6 pt-4 pb-24 lg:pb-10 space-y-4 sm:space-y-5">
+
+          <!-- ================= TAB 1: HOME (Matches Screenshots 1, 3, 4) ================= -->
+          <section id="tab-home" class="tab-panel space-y-4 sm:space-y-5" aria-label="หน้าหลักและสถานะการทำงาน">
+
+            <!-- Card A: Garena Account Switcher Strip (Screenshot 4) -->
+            <div class="rounded-2xl bg-surface border border-white/[0.09] p-4 sm:p-5 space-y-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-xs sm:text-sm font-medium text-zinc-300">บัญชี Garena ของคุณ</span>
+                  <span id="account-pool-count" class="font-mono text-xs sm:text-sm font-bold text-white tabular-nums">1/10</span>
+                </div>
+                <button type="button" id="toggle-select-all-btn" class="min-h-[32px] px-3 rounded-lg border border-cyanbtn/40 bg-cyanbtn/10 hover:bg-cyanbtn/20 text-xs font-medium text-cyan-300 transition-colors whitespace-nowrap">
+                  ไม่เลือกเลย
+                </button>
+              </div>
+
+              <!-- Horizontal Chips Row -->
+              <div id="account-chips-row" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+              <!-- Active Account Bar -->
+              <div id="active-account-bar" class="pt-3 border-t border-white/[0.07] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div id="active-account-avatar" class="w-10 h-10 rounded-full bg-accent text-white text-base font-bold flex items-center justify-center shrink-0">D</div>
+                  <div class="min-w-0">
+                    <div id="active-account-name" class="text-sm sm:text-base font-bold text-white font-mono truncate">dem••••01</div>
+                    <div id="active-account-subtitle" class="text-xs text-zinc-400">บัญชีที่กำลังใช้อยู่</div>
+                  </div>
+                </div>
+                <button type="button" id="switch-account-btn" class="min-h-[38px] px-3.5 rounded-xl bg-garena/10 hover:bg-garena/20 border border-garena/35 text-xs font-medium text-red-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0">
+                  <span data-icon="log-in" class="w-3.5 h-3.5"></span>
+                  <span>เปลี่ยนบัญชี</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Card B: Status Stepper & Rewards Quick Config (Screenshots 3 & 4) -->
+            <div class="rounded-2xl bg-surface border border-white/[0.09] overflow-hidden">
+              <!-- Inner Sub-tab Bar -->
+              <div class="px-4 sm:px-5 pt-3 border-b border-white/[0.08] flex items-center justify-between gap-2">
+                <div class="flex items-center gap-4 sm:gap-6 min-w-0" role="tablist">
+                  <button type="button" data-main-subtab="status" role="tab" aria-selected="true" class="main-subtab-btn pb-3 border-b-2 border-violet-500 text-sm font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap transition-colors">
+                    <span data-icon="activity" class="w-4 h-4 text-violet-300"></span>
+                    <span>สถานะของคุณ</span>
+                  </button>
+                  <button type="button" data-main-subtab="config" role="tab" aria-selected="false" class="main-subtab-btn pb-3 border-b-2 border-transparent text-sm font-medium text-zinc-400 hover:text-zinc-200 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors">
+                    <span data-icon="gift" class="w-4 h-4"></span>
+                    <span>ตั้งค่าแลกรางวัล</span>
+                  </button>
+                </div>
+                <button type="button" id="status-refresh-btn" aria-label="รีเฟรชสถานะ" class="mb-2 w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 flex items-center justify-center text-zinc-300 transition-colors shrink-0">
+                  <span data-icon="refresh-cw" class="w-4 h-4"></span>
+                </button>
+              </div>
+
+              <!-- Sub-panel 1: Status & Quiz Runner -->
+              <div id="subpanel-status" class="p-4 sm:p-6 space-y-5">
+                <!-- 4-Step Connected Stepper -->
+                <div class="relative flex items-start justify-between max-w-md mx-auto px-0.5">
+                  <div class="absolute top-4 left-9 right-9 h-0.5 bg-zinc-800 z-0">
+                    <div id="stepper-line-fill" class="h-full bg-emeraldok transition-all duration-300" style="width: 66%;"></div>
+                  </div>
+                  <div class="step-node relative z-10 flex flex-col items-center gap-1.5 w-[72px] sm:w-24" data-step-idx="1">
+                    <div class="step-circle w-8 h-8 rounded-full bg-emeraldok text-white text-xs font-bold flex items-center justify-center tabular-nums">1</div>
+                    <span class="step-label text-[10px] sm:text-[11px] font-medium text-emerald-400 text-center leading-tight whitespace-nowrap">เข้าคิว</span>
+                  </div>
+                  <div class="step-node relative z-10 flex flex-col items-center gap-1.5 w-[72px] sm:w-24" data-step-idx="2">
+                    <div class="step-circle w-8 h-8 rounded-full bg-emeraldok text-white text-xs font-bold flex items-center justify-center tabular-nums">2</div>
+                    <span class="step-label text-[10px] sm:text-[11px] font-medium text-emerald-400 text-center leading-tight whitespace-nowrap">กำลัง login</span>
+                  </div>
+                  <div class="step-node relative z-10 flex flex-col items-center gap-1.5 w-[84px] sm:w-24" data-step-idx="3">
+                    <div class="step-circle w-8 h-8 rounded-full bg-accent text-white text-xs font-bold flex items-center justify-center tabular-nums ring-4 ring-accent/20">3</div>
+                    <span class="step-label text-[10px] sm:text-[11px] font-semibold text-violet-300 text-center leading-tight whitespace-nowrap">ทำแบบทดสอบ</span>
+                  </div>
+                  <div class="step-node relative z-10 flex flex-col items-center gap-1.5 w-[64px] sm:w-24" data-step-idx="4">
+                    <div class="step-circle w-8 h-8 rounded-full bg-zinc-800 text-zinc-400 text-xs font-bold flex items-center justify-center tabular-nums">4</div>
+                    <span class="step-label text-[10px] sm:text-[11px] font-medium text-zinc-500 text-center leading-tight whitespace-nowrap">เสร็จ</span>
+                  </div>
+                </div>
+
+                <!-- Headline & Ref ID -->
+                <div class="text-center space-y-1">
+                  <div class="inline-flex items-center justify-center gap-2 text-base sm:text-lg font-bold text-white">
+                    <span id="quiz-status-icon" data-icon="clock" class="w-5 h-5 text-zinc-300"></span>
+                    <span id="quiz-status-headline">รอทำแบบทดสอบ</span>
+                  </div>
+                  <div class="text-xs font-mono text-zinc-400">
+                    รหัสอ้างอิง <span id="quiz-ref-code" class="text-zinc-300">#7df8f847</span>
+                  </div>
+                </div>
+
+                <!-- Progress Bar (Visible when running or completed) -->
+                <div id="quiz-progress-wrap" class="hidden space-y-2 max-w-lg mx-auto">
+                  <div class="h-3 w-full rounded-full bg-zinc-800/90 border border-white/[0.06] overflow-hidden">
+                    <div id="quiz-progress-bar" class="h-full rounded-full quiz-striped-bar transition-all duration-300" style="width: 42%;"></div>
+                  </div>
+                  <div id="quiz-progress-caption" class="text-center text-xs sm:text-sm font-semibold text-zinc-200 font-mono tabular-nums">
+                    42% · ตอบคำถาม 40/96
+                  </div>
+                </div>
+
+                <!-- Action Controls: Idle vs Running -->
+                <div id="quiz-idle-actions" class="max-w-lg mx-auto">
+                  <button type="button" id="start-all-quiz-btn" class="w-full min-h-[52px] px-5 py-3 rounded-2xl bg-cyanbtn hover:bg-cyanbtn-hover text-slate-950 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors shadow-lg shadow-cyanbtn/15 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span data-icon="zap" class="w-5 h-5"></span>
+                    <span id="start-all-quiz-label">ตอบคำถาม ทุกบัญชี (1)</span>
+                  </button>
+                </div>
+
+                <div id="quiz-running-actions" class="hidden max-w-lg mx-auto flex items-stretch gap-2.5">
+                  <div class="flex-1 min-h-[52px] px-4 py-2 rounded-2xl bg-cyanbtn/15 border border-cyanbtn/30 flex flex-col items-center justify-center text-center">
+                    <div id="quiz-running-title" class="text-xs sm:text-sm font-semibold text-cyan-200 tabular-nums">กำลังตอบ · เหลือ 1 บัญชี</div>
+                    <div class="text-[11px] text-cyan-300/75">ปิดหน้านี้ได้ ระบบทำต่อให้</div>
+                  </div>
+                  <button type="button" id="stop-quiz-btn" class="min-w-[84px] min-h-[52px] px-4 rounded-2xl bg-garena/10 hover:bg-garena/20 border border-garena/50 text-red-300 font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors shrink-0">
+                    <span data-icon="square" class="w-3.5 h-3.5"></span>
+                    <span>หยุด</span>
+                  </button>
+                </div>
+
+                <!-- Subtle Queue Notice when CAPTCHA exists -->
+                <div id="home-captcha-banner" class="hidden rounded-xl bg-garena/10 border border-garena/30 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div class="flex items-center gap-2 text-red-300">
+                    <span data-icon="alert-triangle" class="w-4 h-4 shrink-0"></span>
+                    <span id="home-captcha-text">พบบัญชีติด CAPTCHA_REQUIRED กรุณาล็อกอินใหม่</span>
+                  </div>
+                  <button type="button" id="home-captcha-action" class="min-h-[34px] px-3 rounded-lg bg-garena/20 hover:bg-garena/30 text-red-100 font-medium whitespace-nowrap self-start sm:self-auto">
+                    ไปหน้าล็อกอิน
+                  </button>
+                </div>
+              </div>
+
+              <!-- Sub-panel 2: Quick Rewards Config inside the card -->
+              <div id="subpanel-config" class="hidden p-4 sm:p-6 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-sm sm:text-base font-bold text-white">เลือกของรางวัลที่จะแลกอัตโนมัติ</h3>
+                    <p class="text-xs text-zinc-400">ระบบจะแลกตามลำดับด้านล่างหลังตอบคำถามรูนเสร็จ</p>
+                  </div>
+                  <span id="inline-config-count" class="font-mono text-xs text-violet-300 tabular-nums shrink-0">เลือก 3 รายการ</span>
+                </div>
+                <div id="inline-reward-options" class="space-y-2.5"></div>
+                <div class="flex justify-end pt-1">
+                  <button type="button" id="inline-save-rewards-btn" class="min-h-[44px] px-5 rounded-xl bg-accent hover:bg-accent-hover text-sm font-semibold text-white inline-flex items-center gap-2 transition-colors">
+                    <span data-icon="save" class="w-4 h-4"></span>
+                    <span>บันทึกการตั้งค่ารางวัล</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card C: Latest Round Summary & Exchange Results (Screenshot 1) -->
+            <div class="rounded-2xl bg-surface border border-white/[0.09] p-4 sm:p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span data-icon="sparkles" class="w-4 h-4 text-gold"></span>
+                  <h2 class="text-sm sm:text-base font-bold text-white">รอบล่าสุดได้เพิ่ม</h2>
+                </div>
+                <span id="round-summary-time" class="text-xs font-mono text-zinc-400 tabular-nums">23/11 05:15</span>
+              </div>
+
+              <!-- 4 Emerald Stat Cards -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div class="rounded-xl bg-emeraldok/[0.08] border border-emeraldok/25 p-3 text-center space-y-0.5">
+                  <div id="stat-delta-answered" class="text-xl sm:text-2xl font-bold text-emerald-400 font-mono tabular-nums">+96</div>
+                  <div class="text-xs text-zinc-300">ตอบเพิ่ม</div>
+                </div>
+                <div class="rounded-xl bg-emeraldok/[0.08] border border-emeraldok/25 p-3 text-center space-y-0.5">
+                  <div id="stat-delta-silver" class="text-xl sm:text-2xl font-bold text-emerald-400 font-mono tabular-nums">+480</div>
+                  <div class="text-xs text-zinc-300">Silver</div>
+                </div>
+                <div class="rounded-xl bg-emeraldok/[0.08] border border-emeraldok/25 p-3 text-center space-y-0.5">
+                  <div id="stat-delta-gold" class="text-xl sm:text-2xl font-bold text-emerald-400 font-mono tabular-nums">+96</div>
+                  <div class="text-xs text-zinc-300">Gold</div>
+                </div>
+                <div class="rounded-xl bg-emeraldok/[0.08] border border-emeraldok/25 p-3 text-center space-y-0.5">
+                  <div id="stat-delta-rewards" class="text-xl sm:text-2xl font-bold text-emerald-400 font-mono tabular-nums">+2</div>
+                  <div class="text-xs text-zinc-300">รางวัล</div>
+                </div>
+              </div>
+
+              <!-- 3-Tab Result Switcher -->
+              <div class="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2" role="tablist">
+                <button type="button" data-result-tab="points" role="tab" aria-selected="false" class="result-tab-btn min-h-[38px] px-2 sm:px-3.5 rounded-xl text-[11px] sm:text-sm font-medium bg-obsidian border border-white/10 text-zinc-300 hover:text-white inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors">
+                  <span data-icon="trophy" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold shrink-0"></span>
+                  <span>แต้ม &amp; รางวัล</span>
+                </button>
+                <button type="button" data-result-tab="exchange" role="tab" aria-selected="true" class="result-tab-btn min-h-[38px] px-2 sm:px-3.5 rounded-xl text-[11px] sm:text-sm font-semibold bg-accent border border-accent text-white inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors">
+                  <span data-icon="gift" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></span>
+                  <span>ผลแลกรอบล่าสุด</span>
+                </button>
+                <button type="button" data-result-tab="history" role="tab" aria-selected="false" class="result-tab-btn min-h-[38px] px-2 sm:px-3.5 rounded-xl text-[11px] sm:text-sm font-medium bg-obsidian border border-white/10 text-zinc-300 hover:text-white inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors">
+                  <span data-icon="clock" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></span>
+                  <span>ประวัติ</span>
+                </button>
+              </div>
+
+              <!-- Sub-view: Exchange Results (default active) -->
+              <div id="result-panel-exchange" class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2 text-sm">
+                  <div class="flex items-center gap-2 font-bold text-white">
+                    <span data-icon="gift" class="w-4 h-4 text-garena"></span>
+                    <span>ผลแลกรางวัลรอบล่าสุด</span>
+                  </div>
+                  <span id="exchange-summary-badge" class="text-xs font-mono text-zinc-400 tabular-nums">สำเร็จ 2/3</span>
+                </div>
+                <div id="latest-exchange-list" class="space-y-2"></div>
+              </div>
+
+              <!-- Sub-view: Points & Rewards Total -->
+              <div id="result-panel-points" class="hidden space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div class="rounded-xl bg-obsidian border border-white/[0.08] p-3.5 flex items-center justify-between sm:block space-y-1">
+                    <div class="text-xs text-zinc-400">Silver สะสม</div>
+                    <div id="total-silver-val" class="text-lg font-bold font-mono text-zinc-100 tabular-nums">2,480</div>
+                  </div>
+                  <div class="rounded-xl bg-obsidian border border-white/[0.08] p-3.5 flex items-center justify-between sm:block space-y-1">
+                    <div class="text-xs text-zinc-400">Gold สะสม</div>
+                    <div id="total-gold-val" class="text-lg font-bold font-mono text-gold tabular-nums">596</div>
+                  </div>
+                  <div class="rounded-xl bg-obsidian border border-white/[0.08] p-3.5 flex items-center justify-between sm:block space-y-1">
+                    <div class="text-xs text-zinc-400">ตอบสำเร็จวันนี้</div>
+                    <div id="total-answered-val" class="text-lg font-bold font-mono text-emerald-400 tabular-nums">96/96</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sub-view: Compact Recent History -->
+              <div id="result-panel-history" class="hidden space-y-2"></div>
+            </div>
+          </section>
+
+          <!-- ================= TAB 2: GARENA LOGIN (Matches Screenshot 2) ================= -->
+          <section id="tab-login" class="tab-panel hidden space-y-4 sm:space-y-5" aria-label="ลงชื่อเข้าใช้ Garena">
+            <div class="max-w-lg mx-auto rounded-2xl bg-surface border border-white/[0.1] p-5 sm:p-6 space-y-5 shadow-2xl shadow-black/40">
+              <!-- Garena Header + Live Counters -->
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-garena/15 border border-garena/35 flex items-center justify-center text-[#f05252]">
+                    <span data-icon="shield" class="w-4 h-4"></span>
+                  </div>
+                  <span class="text-base font-bold text-[#f05252] tracking-tight">Garena</span>
+                </div>
+                <div class="flex items-center gap-2 text-xs font-mono tabular-nums">
+                  <span class="text-zinc-300"><strong id="login-running-count" class="text-red-400">0</strong> กำลังทำ</span>
+                  <span class="text-zinc-600">·</span>
+                  <span class="text-zinc-300"><strong id="login-queued-count" class="text-red-400">0</strong> รอคิว</span>
+                </div>
+              </div>
+
+              <h2 class="text-center text-lg sm:text-xl font-bold text-white">ลงชื่อเข้าใช้</h2>
+
+              <!-- Single / Batch Switcher -->
+              <div class="grid grid-cols-2 gap-2.5" role="tablist">
+                <button type="button" data-login-mode="single" role="tab" aria-selected="true" class="login-mode-btn min-h-[42px] rounded-xl text-sm font-semibold bg-garena/15 border border-garena/55 text-red-100 transition-colors">
+                  บัญชีเดียว
+                </button>
+                <button type="button" data-login-mode="batch" role="tab" aria-selected="false" class="login-mode-btn min-h-[42px] rounded-xl text-sm font-medium bg-obsidian border border-white/10 text-zinc-400 hover:text-white transition-colors">
+                  หลายบัญชี
+                </button>
+              </div>
+
+              <!-- Credential Form -->
+              <form id="garena-login-form" class="space-y-3.5">
+                <div id="login-single-fields" class="space-y-3">
+                  <div>
+                    <label for="login-username" class="sr-only">ชื่อผู้ใช้ Garena</label>
+                    <input id="login-username" type="text" autocomplete="username" placeholder="demo_player01" class="w-full min-h-[48px] rounded-xl bg-obsidian border border-white/10 focus:border-garena px-4 text-sm text-white placeholder:text-zinc-500 transition-colors" />
+                  </div>
+                  <div class="relative">
+                    <label for="login-password" class="sr-only">รหัสผ่าน Garena</label>
+                    <input id="login-password" type="password" autocomplete="current-password" placeholder="รหัสผ่าน Garena" class="w-full min-h-[48px] rounded-xl bg-obsidian border border-white/10 focus:border-garena pl-4 pr-12 text-sm text-white placeholder:text-zinc-500 transition-colors" />
+                    <button type="button" id="toggle-pwd-btn" aria-label="แสดงหรือซ่อนรหัสผ่าน" class="absolute inset-y-0 right-0 w-12 flex items-center justify-center text-zinc-400 hover:text-white">
+                      <span id="toggle-pwd-icon" data-icon="eye" class="w-4 h-4"></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="login-batch-fields" class="hidden space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="login-batch-textarea" class="text-xs text-zinc-300">วาง <span class="font-mono text-white">user:pass</span> หรือ <span class="font-mono text-white">user|pass</span></label>
+                    <input id="login-batch-file" type="file" accept=".txt,text/plain" class="hidden" />
+                    <button type="button" id="login-batch-upload-btn" class="min-h-[32px] px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 inline-flex items-center gap-1.5">
+                      <span data-icon="file-up" class="w-3.5 h-3.5"></span>
+                      <span>อัปโหลด .txt</span>
+                    </button>
+                  </div>
+                  <textarea id="login-batch-textarea" rows="4" spellcheck="false" autocomplete="off" placeholder="player_01:password1&#10;player_02|password2" class="w-full rounded-xl bg-obsidian border border-white/10 focus:border-garena px-3.5 py-2.5 text-sm font-mono text-white placeholder:text-zinc-500 resize-y"></textarea>
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span id="login-batch-preview" class="font-mono text-zinc-400 tabular-nums">พร้อมดึง 0 · ไม่ถูกต้อง 0</span>
+                    <label class="inline-flex items-center gap-1.5 text-zinc-300 cursor-pointer">
+                      <input id="login-batch-dedupe" type="checkbox" checked class="h-4 w-4 rounded accent-red-500" />
+                      <span>ตัดชื่อซ้ำ</span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Fetch Progress -->
+                <div id="login-fetch-progress" class="hidden rounded-xl bg-obsidian border border-white/10 p-3 space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span id="login-fetch-title" class="font-semibold text-white truncate">กำลังลงชื่อเข้าใช้...</span>
+                    <span id="login-fetch-step" class="font-mono text-violet-300 tabular-nums">ขั้น 1/4</span>
+                  </div>
+                  <div id="login-fetch-bars" class="grid grid-cols-4 gap-1.5">
+                    <div class="h-1.5 rounded-full bg-zinc-800"></div>
+                    <div class="h-1.5 rounded-full bg-zinc-800"></div>
+                    <div class="h-1.5 rounded-full bg-zinc-800"></div>
+                    <div class="h-1.5 rounded-full bg-zinc-800"></div>
+                  </div>
+                  <div id="login-fetch-detail" class="text-[11px] text-zinc-400">กำลังเชื่อมต่อเซสชัน...</div>
+                </div>
+
+                <button type="submit" id="garena-submit-btn" class="w-full min-h-[50px] rounded-2xl bg-garena hover:bg-garena-hover text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors shadow-lg shadow-garena/20 disabled:opacity-60">
+                  <span data-icon="key-round" class="w-4 h-4"></span>
+                  <span id="garena-submit-label">เข้าสู่ระบบ Garena</span>
+                </button>
+              </form>
+
+              <p id="login-security-note" class="text-[11px] text-center text-zinc-500 leading-relaxed">
+                ไม่บันทึกรหัสผ่านในเบราว์เซอร์ · โหมดจริงส่งไปยัง server.js (POST /api/auth/login)
+              </p>
+
+              <!-- Direct External OAuth Link + Optional Token Import -->
+              <div class="pt-3 border-t border-white/[0.08] space-y-3">
+                <a href="https://100055.connect.garena.com/universal/oauth?response_type=code&client_id=100055&redirect_uri=https%3A%2F%2Facademy.rov.in.th%2Fauth%2Fcallback%2F&locale=th-TH&platform=1" target="_blank" rel="noopener noreferrer" class="w-full min-h-[40px] px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-medium text-zinc-200 flex items-center justify-center gap-1.5 transition-colors">
+                  <span>เปิดหน้าล็อกอิน Garena OAuth ในแท็บใหม่</span>
+                  <span data-icon="external-link" class="w-3.5 h-3.5"></span>
+                </a>
+
+                <button type="button" id="toggle-token-import-btn" class="w-full text-xs text-zinc-400 hover:text-zinc-200 flex items-center justify-center gap-1.5 py-1">
+                  <span>หรือวาง access_token / OAuth URL โดยตรง</span>
+                  <span data-icon="chevron-down" class="w-3.5 h-3.5"></span>
+                </button>
+                <div id="token-import-drawer" class="hidden space-y-2.5">
+                  <textarea id="direct-token-textarea" rows="3" placeholder="user|token หรือ https://academy.rov.in.th/auth/callback/?access_token=..." class="w-full rounded-xl bg-obsidian border border-white/10 focus:border-accent px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500"></textarea>
+                  <button type="button" id="direct-token-submit-btn" class="w-full min-h-[40px] rounded-xl bg-accent hover:bg-accent-hover text-xs font-semibold text-white transition-colors">
+                    เพิ่มบัญชีจาก Token
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Extracted Tokens List -->
+            <div id="extracted-tokens-card" class="hidden max-w-lg mx-auto rounded-2xl bg-surface border border-white/[0.09] overflow-hidden">
+              <div class="p-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm font-bold text-white">Token ที่ดึงได้ (<span id="extracted-count" class="font-mono tabular-nums">0</span>)</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" id="copy-all-tokens-btn" class="min-h-[34px] px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-zinc-200 inline-flex items-center gap-1.5">
+                    <span data-icon="copy" class="w-3.5 h-3.5"></span>
+                    <span>คัดลอกทั้งหมด</span>
+                  </button>
+                  <button type="button" id="clear-extracted-btn" class="min-h-[34px] px-2.5 rounded-lg text-xs text-zinc-400 hover:text-white">ล้าง</button>
+                </div>
+              </div>
+              <div id="extracted-tokens-list" class="divide-y divide-white/[0.06]"></div>
+            </div>
+          </section>
+
+          <!-- ================= TAB 3: REWARDS & AUTO-EXCHANGE ================= -->
+          <section id="tab-rewards" class="tab-panel hidden space-y-4 sm:space-y-5" aria-label="ตั้งค่าแลกรางวัล">
+            <div class="rounded-2xl bg-surface border border-white/[0.09] p-4 sm:p-6 space-y-5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base sm:text-lg font-bold text-white">ตั้งค่าแลกรางวัลอัตโนมัติ</h2>
+                  <p class="text-xs text-zinc-400">กำหนดของรางวัลและงบเหรียญที่จะแลกทันทีหลังจบแบบทดสอบ</p>
+                </div>
+                <button type="button" id="rewards-auto-toggle" role="switch" aria-checked="true" class="min-h-[38px] px-3 rounded-xl bg-obsidian border border-white/10 inline-flex items-center gap-2.5 self-start sm:self-auto">
+                  <span class="text-xs font-medium text-zinc-200">แลกอัตโนมัติหลัง Quiz</span>
+                  <span id="rewards-auto-track" class="relative inline-flex h-5 w-9 rounded-full bg-gold transition-colors">
+                    <span id="rewards-auto-thumb" class="inline-block h-4 w-4 rounded-full bg-white shadow transform translate-x-4 translate-y-0.5 transition-transform"></span>
+                  </span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label for="budget-silver" class="block text-xs font-medium text-zinc-300 mb-1.5">งบ Silver สูงสุด / รอบ</label>
+                  <input id="budget-silver" type="number" min="0" value="2400" class="w-full min-h-[44px] rounded-xl bg-obsidian border border-white/10 focus:border-accent px-3.5 text-sm font-mono text-white tabular-nums" />
+                </div>
+                <div>
+                  <label for="budget-gold" class="block text-xs font-medium text-zinc-300 mb-1.5">งบ Gold สูงสุด / รอบ</label>
+                  <input id="budget-gold" type="number" min="0" value="500" class="w-full min-h-[44px] rounded-xl bg-obsidian border border-white/10 focus:border-accent px-3.5 text-sm font-mono text-white tabular-nums" />
+                </div>
+              </div>
+
+              <label class="inline-flex items-center gap-2.5 text-xs sm:text-sm text-zinc-300 cursor-pointer">
+                <input id="skip-insufficient-checkbox" type="checkbox" checked class="h-4 w-4 rounded accent-amber-500" />
+                <span>ข้ามอัตโนมัติเมื่อแต้มไม่พอแทนที่จะแจ้งเป็น Error</span>
+              </label>
+
+              <div id="rewards-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+              <div class="flex flex-col sm:flex-row sm:items-center justify-end gap-2.5 pt-1">
+                <button type="button" id="run-exchange-now-btn" class="min-h-[44px] px-5 rounded-xl bg-gold/15 hover:bg-gold/25 border border-gold/40 text-amber-200 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors">
+                  <span data-icon="gift" class="w-4 h-4"></span>
+                  <span>แลกรางวัลที่เลือกทันที</span>
+                </button>
+                <button type="button" id="save-rewards-config-btn" class="min-h-[44px] px-6 rounded-xl bg-accent hover:bg-accent-hover text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors">
+                  <span data-icon="save" class="w-4 h-4"></span>
+                  <span>บันทึกการตั้งค่า</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ================= TAB 4: HISTORY & EXCHANGE RESULTS ================= -->
+          <section id="tab-history" class="tab-panel hidden space-y-4 sm:space-y-5" aria-label="ผลแลกและประวัติการทำงาน">
+            <div class="rounded-2xl bg-surface border border-white/[0.09] p-4 sm:p-5 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base sm:text-lg font-bold text-white">ผลแลกรางวัลและประวัติ</h2>
+                  <p class="text-xs text-zinc-400">ตรวจสอบรายการแลกรางวัลล่าสุดและประวัติการทำงานทุกบัญชี</p>
+                </div>
+                <div class="flex items-center gap-1.5" role="group">
+                  <button type="button" data-hist-filter="ALL" class="hist-filter-btn min-h-[34px] px-3 rounded-lg text-xs font-semibold bg-accent text-white">ทั้งหมด</button>
+                  <button type="button" data-hist-filter="SUCCESS" class="hist-filter-btn min-h-[34px] px-3 rounded-lg text-xs font-medium bg-obsidian border border-white/10 text-zinc-400 hover:text-white">สำเร็จ</button>
+                  <button type="button" data-hist-filter="FAILED" class="hist-filter-btn min-h-[34px] px-3 rounded-lg text-xs font-medium bg-obsidian border border-white/10 text-zinc-400 hover:text-white">ล้มเหลว</button>
+                </div>
+              </div>
+              <div id="full-history-list" class="divide-y divide-white/[0.06]"></div>
+            </div>
+          </section>
+
+          <!-- ================= TAB 5: SETTINGS & API URL ================= -->
+          <section id="tab-settings" class="tab-panel hidden space-y-4 sm:space-y-5" aria-label="ตั้งค่าและระบบ">
+            <!-- Runtime API URL Override -->
+            <div class="rounded-2xl bg-surface border border-white/[0.09] p-4 sm:p-5 space-y-3.5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                <div>
+                  <h2 class="text-base font-bold text-white">เชื่อมต่อเซิร์ฟเวอร์ (API URL)</h2>
+                  <p class="text-xs text-zinc-400">ระบุ URL ของ server.js เมื่อเปิดหน้านี้แยกจากโฮสต์เซิร์ฟเวอร์</p>
+                </div>
+                <span id="api-url-active-badge" class="text-[11px] font-mono text-zinc-400">ใช้งานอยู่: Same-Origin ("")</span>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <input id="api-url-input" type="url" placeholder="https://your-server.example.com (เว้นว่างเพื่อใช้โฮสต์เดียวกัน)" class="flex-1 min-h-[44px] rounded-xl bg-obsidian border border-white/10 focus:border-accent px-3.5 text-sm font-mono text-white placeholder:text-zinc-500" />
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" id="api-url-test-btn" class="min-h-[44px] px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white whitespace-nowrap">ทดสอบ</button>
+                  <button type="button" id="api-url-reset-btn" class="min-h-[44px] px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-zinc-300 whitespace-nowrap">รีเซ็ต</button>
+                  <button type="button" id="api-url-save-btn" class="min-h-[44px] px-4 rounded-xl bg-accent hover:bg-accent-hover text-xs font-semibold text-white whitespace-nowrap">บันทึก URL</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- System & Webhooks -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="rounded-2xl bg-surface border border-white/[0.09] p-4 sm:p-5 space-y-4">
+                <h3 class="text-sm sm:text-base font-bold text-white">ตั้งค่าระบบ</h3>
+                <div>
+                  <div class="flex items-center justify-between text-xs mb-1.5">
+                    <span class="text-zinc-300">จำนวนบัญชีพร้อมกัน (Concurrency)</span>
+                    <span id="concurrency-val" class="font-mono font-bold text-violet-300 tabular-nums">3</span>
+                  </div>
+                  <input id="concurrency-range" type="range" min="1" max="10" value="3" class="w-full accent-violet-500" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="tw-start" class="block text-xs text-zinc-400 mb-1">เวลาเริ่มทำงาน</label>
+                    <input id="tw-start" type="time" value="08:00" class="w-full min-h-[42px] rounded-xl bg-obsidian border border-white/10 px-3 text-sm font-mono text-white" />
+                  </div>
+                  <div>
+                    <label for="tw-end" class="block text-xs text-zinc-400 mb-1">เวลาสิ้นสุด</label>
+                    <input id="tw-end" type="time" value="23:00" class="w-full min-h-[42px] rounded-xl bg-obsidian border border-white/10 px-3 text-sm font-mono text-white" />
+                  </div>
+                </div>
+                <button type="button" id="save-system-btn" class="w-full min-h-[42px] rounded-xl bg-accent hover:bg-accent-hover text-sm font-semibold text-white transition-colors">
+                  บันทึกตั้งค่าระบบ
+                </button>
+              </div>
+
+              <div class="rounded-2xl bg-surface border border-white/[0.09] p-4 sm:p-5 space-y-3.5">
+                <h3 class="text-sm sm:text-base font-bold text-white">การแจ้งเตือน (Webhooks)</h3>
+                <input id="wh-discord" type="url" placeholder="Discord Webhook URL" class="w-full min-h-[42px] rounded-xl bg-obsidian border border-white/10 px-3.5 text-xs font-mono text-white placeholder:text-zinc-500" />
+                <div class="grid grid-cols-2 gap-2.5">
+                  <input id="wh-tg-token" type="text" placeholder="Telegram Bot Token" class="w-full min-h-[42px] rounded-xl bg-obsidian border border-white/10 px-3 text-xs font-mono text-white placeholder:text-zinc-500" />
+                  <input id="wh-tg-chat" type="text" placeholder="Chat ID" class="w-full min-h-[42px] rounded-xl bg-obsidian border border-white/10 px-3 text-xs font-mono text-white placeholder:text-zinc-500" />
+                </div>
+                <button type="button" id="save-webhooks-btn" class="w-full min-h-[42px] rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-sm font-medium text-white transition-colors">
+                  บันทึกการแจ้งเตือน
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Collapsible Live Event Log (in-flow below tabs) -->
+          <section id="live-log-section" class="rounded-2xl bg-surface border border-white/[0.08] overflow-hidden" aria-label="บันทึก Log การทำงานสด">
+            <div class="px-4 py-3 flex items-center justify-between gap-2">
+              <button type="button" id="live-log-toggle" class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-zinc-200 hover:text-white min-w-0 whitespace-nowrap">
+                <span data-icon="terminal" class="w-4 h-4 text-violet-300 shrink-0"></span>
+                <span class="sm:hidden">Live Log</span>
+                <span class="hidden sm:inline">บันทึกการทำงานสด (Live Log)</span>
+                <span id="live-log-count" class="font-mono text-xs text-zinc-500 tabular-nums shrink-0">0</span>
+                <span id="live-log-chevron" data-icon="chevron-down" class="w-4 h-4 text-zinc-400 transition-transform shrink-0"></span>
+              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="live-log-copy" class="min-h-[30px] px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] text-zinc-300">คัดลอก</button>
+                <button type="button" id="live-log-clear" class="min-h-[30px] px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] text-zinc-300">ล้าง</button>
+              </div>
+            </div>
+            <div id="live-log-body" class="hidden border-t border-white/[0.06] bg-obsidian p-3 max-h-52 overflow-y-auto space-y-1 font-mono text-[11px]"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- Mobile Bottom Navigation (60px) -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[60px] bg-[#0c0c10]/95 backdrop-blur-md border-t border-white/[0.09] grid grid-cols-5" aria-label="เมนูนำทางมือถือ">
+      <button type="button" data-nav-tab="home" class="mobile-nav-btn h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-violet-400">
+        <span class="nav-icon w-5 h-5"></span>
+        <span>หน้าหลัก</span>
+      </button>
+      <button type="button" data-nav-tab="login" class="mobile-nav-btn h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-zinc-400">
+        <span class="nav-icon w-5 h-5"></span>
+        <span>บัญชี</span>
+      </button>
+      <button type="button" data-nav-tab="rewards" class="mobile-nav-btn h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-zinc-400">
+        <span class="nav-icon w-5 h-5"></span>
+        <span>รางวัล</span>
+      </button>
+      <button type="button" data-nav-tab="history" class="mobile-nav-btn h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-zinc-400">
+        <span class="nav-icon w-5 h-5"></span>
+        <span>ประวัติ</span>
+      </button>
+      <button type="button" data-nav-tab="settings" class="mobile-nav-btn h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-zinc-400">
+        <span class="nav-icon w-5 h-5"></span>
+        <span>ตั้งค่า</span>
+      </button>
+    </nav>
+
+    <!-- 4-Step Guide Modal (Matches Screenshots Overview) -->
+    <div id="guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+      <div class="w-full max-w-md rounded-2xl bg-[#111116] border border-white/[0.12] overflow-hidden shadow-2xl">
+        <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span data-icon="book-open" class="w-5 h-5 text-violet-300"></span>
+            <div>
+              <h3 id="guide-modal-title" class="text-base font-bold text-white">คู่มือ · ตอบคำถามรูน</h3>
+              <p class="text-xs text-zinc-400">4 ขั้นตอนใช้งานง่าย ๆ</p>
+            </div>
+          </div>
+          <button type="button" id="guide-close-x" aria-label="ปิดคู่มือ" class="w-9 h-9 rounded-lg hover:bg-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center">
+            <span data-icon="x" class="w-4 h-4"></span>
+          </button>
+        </div>
+
+        <div class="p-4 space-y-2.5 max-h-[65vh] overflow-y-auto">
+          <div class="rounded-xl bg-surface border border-white/[0.08] p-3.5 flex items-start gap-3">
+            <span class="w-7 h-7 rounded-full bg-accent text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
+            <div>
+              <div class="text-sm font-semibold text-white">ใส่ไอดี + รหัส Garena แล้วกดเข้าสู่ระบบ</div>
+              <div class="text-xs text-zinc-400 mt-0.5">เพิ่มได้ทีละบัญชีหรือวางหลายบัญชีแบบ <span class="font-mono">user:pass</span></div>
+            </div>
+          </div>
+          <div class="rounded-xl bg-surface border border-white/[0.08] p-3.5 flex items-start gap-3">
+            <span class="w-7 h-7 rounded-full bg-accent text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
+            <div>
+              <div class="text-sm font-semibold text-white">บัญชีขึ้นแล้ว กดปุ่มตอบคำถาม</div>
+              <div class="text-xs text-zinc-400 mt-0.5">เลือกบัญชีที่ต้องการจากแถบชิปด้านบน แล้วกดปุ่มสีฟ้า <span class="text-cyan-300">ตอบคำถาม ทุกบัญชี</span></div>
+            </div>
+          </div>
+          <div class="rounded-xl bg-surface border border-white/[0.08] p-3.5 flex items-start gap-3">
+            <span class="w-7 h-7 rounded-full bg-accent text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
+            <div>
+              <div class="text-sm font-semibold text-white">ระบบตอบให้อัตโนมัติ ปิดเว็บได้เลย</div>
+              <div class="text-xs text-zinc-400 mt-0.5">ติดตามความคืบหน้า 4 ขั้นตอนและจำนวนข้อที่ตอบได้แบบเรียลไทม์ พร้อมปุ่มหยุด</div>
+            </div>
+          </div>
+          <div class="rounded-xl bg-surface border border-white/[0.08] p-3.5 flex items-start gap-3">
+            <span class="w-7 h-7 rounded-full bg-accent text-white text-xs font-bold flex items-center justify-center shrink-0">4</span>
+            <div>
+              <div class="text-sm font-semibold text-white">เสร็จแล้ว ดูแต้มและรางวัลที่ได้</div>
+              <div class="text-xs text-zinc-400 mt-0.5">ดูสรุป +ตอบเพิ่ม / +Silver / +Gold / +รางวัล และผลแลกรางวัลรอบล่าสุด</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-4 border-t border-white/[0.08] grid grid-cols-2 gap-2.5">
+          <button type="button" id="guide-close-btn" class="min-h-[44px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-sm font-medium text-zinc-200 transition-colors">ปิด</button>
+          <button type="button" id="guide-go-btn" class="min-h-[44px] rounded-xl bg-accent hover:bg-accent-hover text-sm font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors">
+            <span>ไปใช้งานเลย</span>
+            <span data-icon="arrow-right" class="w-4 h-4"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4" role="dialog" aria-modal="true">
+      <div class="w-full max-w-sm rounded-2xl bg-[#111116] border border-white/[0.12] p-5 space-y-4">
+        <div class="space-y-1">
+          <h3 id="confirm-title" class="text-base font-bold text-white">ยืนยันการทำงาน</h3>
+          <p id="confirm-desc" class="text-xs text-zinc-400 leading-relaxed"></p>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" id="confirm-cancel-btn" class="min-h-[42px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-sm font-medium text-zinc-200">ยกเลิก</button>
+          <button type="button" id="confirm-ok-btn" class="min-h-[42px] rounded-xl bg-garena hover:bg-garena-hover text-sm font-semibold text-white">ยืนยัน</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Stack -->
+    <div id="toast-container" class="fixed top-16 right-3 sm:right-5 z-50 flex flex-col gap-2 w-[calc(100vw-24px)] max-w-sm pointer-events-none"></div>
+
+    <script>
+      const API_OVERRIDE_KEY = 'rov_console_api_base_url';
+      const PREFS_KEY = 'rov_console_prefs_v2';
+      const MAX_ACCOUNTS = 10;
+
+      const ICONS = {
+        'home': '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+        'layers': '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+        'key-round': '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+        'gift': '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+        'history': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+        'settings': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+        'activity': '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+        'zap': '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+        'clock': '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+        'refresh-cw': '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+        'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+        'log-in': '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>',
+        'shield': '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+        'eye': '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+        'eye-off': '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>',
+        'square': '<rect width="14" height="14" x="5" y="5" rx="2"/>',
+        'check': '<path d="M20 6 9 17l-5-5"/>',
+        'check-circle': '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+        'alert-triangle': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+        'x': '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        'plus': '<path d="M5 12h14"/><path d="M12 5v14"/>',
+        'trophy': '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+        'sparkles': '<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>',
+        'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+        'external-link': '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+        'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+        'save': '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+        'file-up': '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/>',
+        'copy': '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+        'terminal': '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
+        'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+        'info': '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+      };
+
+      const TAB_ICON_MAP = {
+        home: 'home',
+        login: 'key-round',
+        rewards: 'gift',
+        history: 'history',
+        settings: 'settings',
+      };
+
+      function svgIcon(name, cls = 'w-4 h-4') {
+        const inner = ICONS[name] || ICONS['info'];
+        return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+      }
+
+      function hydrateIcons() {
+        document.querySelectorAll('[data-icon]').forEach((el) => {
+          const name = el.getAttribute('data-icon');
+          if (name && ICONS[name]) el.innerHTML = svgIcon(name, 'w-full h-full');
+        });
+        document.querySelectorAll('[data-nav-tab]').forEach((btn) => {
+          const tab = btn.getAttribute('data-nav-tab');
+          const slot = btn.querySelector('.nav-icon');
+          if (slot && TAB_ICON_MAP[tab]) slot.innerHTML = svgIcon(TAB_ICON_MAP[tab], 'w-5 h-5');
+        });
+      }
+
+      // ================= PURE HELPERS =================
+      function escapeHtml(val) {
+        return String(val ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function maskUsername(username) {
+        const s = String(username || '').trim();
+        if (!s) return '-';
+        if (s.length <= 3) return `${s[0]}••`;
+        if (s.length <= 5) return `${s.slice(0, 2)}•••${s.slice(-1)}`;
+        return `${s.slice(0, 3)}••••${s.slice(-2)}`;
+      }
+
+      function calcQuizPercent(answered, total) {
+        const t = Number(total) || 0;
+        const a = Number(answered) || 0;
+        if (t <= 0) return 0;
+        return Math.max(0, Math.min(100, Math.round((a / t) * 100)));
+      }
+
+      function summarizeExchangeResults(items) {
+        const list = Array.isArray(items) ? items : [];
+        const successCount = list.filter((x) => String(x.status || '').toUpperCase() === 'SUCCESS').length;
+        return { successCount, totalCount: list.length };
+      }
+
+      function parseCredentialLines(rawText, dedupe = true) {
+        const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const valid = [];
+        const seen = new Set();
+        let invalidCount = 0;
+        let duplicateCount = 0;
+        lines.forEach((line) => {
+          let sepIdx = -1;
+          for (const sep of ['|', ':', ';', '\t']) {
+            const idx = line.indexOf(sep);
+            if (idx > 0) { sepIdx = idx; break; }
+          }
+          if (sepIdx <= 0) { invalidCount += 1; return; }
+          const username = line.slice(0, sepIdx).trim();
+          const password = line.slice(sepIdx + 1).trim();
+          if (!username || !password) { invalidCount += 1; return; }
+          const key = username.toLowerCase();
+          if (dedupe && seen.has(key)) { duplicateCount += 1; return; }
+          seen.add(key);
+          valid.push({ username, password });
+        });
+        return { valid, invalidCount, duplicateCount, totalLines: lines.length };
+      }
+
+      function parseAccountLines(rawText) {
+        const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const valid = [];
+        lines.forEach((line, idx) => {
+          let username = '';
+          let token = '';
+          if (line.includes('|')) {
+            const parts = line.split('|');
+            username = parts[0].trim();
+            token = parts.slice(1).join('|').trim();
+          } else if (line.includes('access_token=')) {
+            const m = line.match(/[?&#]access_token=([^&#\s]+)/i) || line.match(/access_token=([^&#\s]+)/i);
+            if (m && m[1]) token = decodeURIComponent(m[1]);
+          } else if (line.length >= 12) {
+            token = line;
+          }
+          if (token && token.length >= 8) {
+            valid.push({ username: username || `rov_tok_${idx + 1}`, token });
+          }
+        });
+        return valid;
+      }
+
+      function extractTokenFromAuthResponse(payload, fallbackUsername = '') {
+        const data = payload && typeof payload === 'object' ? payload : {};
+        const callbackUrl = String(data.callback_url || data.redirect_url || data.oauth_url || '');
+        let token = String(data.access_token || data.token || data.jwt || data.session_token || '').trim();
+        if (!token && callbackUrl) {
+          const m = callbackUrl.match(/[?&#]access_token=([^&#\s]+)/i) || callbackUrl.match(/access_token=([^&#\s]+)/i);
+          if (m && m[1]) {
+            try { token = decodeURIComponent(m[1]); } catch { token = m[1]; }
+          }
+        }
+        const captchaRequired = Boolean(data.captcha_required) || String(data.error || data.status || '').toUpperCase().includes('CAPTCHA');
+        const status = captchaRequired ? 'CAPTCHA_REQUIRED' : token ? 'SUCCESS' : String(data.status || 'READY').toUpperCase();
+        return { token, callback_url: callbackUrl, captcha_required: captchaRequired, status, message: String(data.message || data.error || ''), username: String(data.username || fallbackUsername || '') };
+      }
+
+      function getActiveApiBaseUrl() {
+        try {
+          const saved = localStorage.getItem(API_OVERRIDE_KEY);
+          const chosen = saved != null && saved.trim() !== '' ? saved.trim() : String(API_BASE_URL || '').trim();
+          return chosen.replace(/\/+$/, '');
+        } catch {
+          return String(API_BASE_URL || '').replace(/\/+$/, '');
+        }
+      }
+
+      function buildApiUrl(path, overrideBase) {
+        const base = overrideBase != null ? String(overrideBase).trim().replace(/\/+$/, '') : getActiveApiBaseUrl();
+        return `${base}${path}`;
+      }
+
+      function loadPrefs() {
+        try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch { return {}; }
+      }
+      function savePrefs(patch) {
+        try {
+          const merged = { ...loadPrefs(), ...patch };
+          localStorage.setItem(PREFS_KEY, JSON.stringify(merged));
+        } catch {}
+      }
+
+      function formatShortThaiTime(ts) {
+        const d = new Date(ts || Date.now());
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm} ${hh}:${min}`;
+      }
+
+      function formatClock(ts) {
+        return new Date(ts || Date.now()).toLocaleTimeString('th-TH', { hour12: false });
+      }
+
+      function maskToken(tok) {
+        const s = String(tok || '');
+        if (!s) return '-';
+        if (s.length <= 16) return `${s.slice(0, 4)}••••${s.slice(-4)}`;
+        return `${s.slice(0, 10)}••••••••${s.slice(-6)}`;
+      }
+
+      // ================= STATE =================
+      const prefs = loadPrefs();
+      const state = {
+        demoMode: typeof prefs.demo_mode === 'boolean' ? prefs.demo_mode : true,
+        streamMode: 'demo',
+        activeTab: ['home', 'login', 'rewards', 'history', 'settings'].includes(prefs.last_tab) ? prefs.last_tab : 'home',
+        mainSubtab: 'status',
+        resultTab: 'exchange',
+        loginMode: 'single',
+        historyFilter: 'ALL',
+        logOpen: Boolean(prefs.log_open),
+        logs: [],
+        accounts: [],
+        activeAccountId: '',
+        quiz: {
+          running: false,
+          step: 3, // 1..4
+          headline: 'รอทำแบบทดสอบ',
+          refCode: '7df8f847',
+          answered: 0,
+          total: 96,
+          remainingAccounts: 0,
+        },
+        roundSummary: {
+          timestamp: '23/11 05:15',
+          answeredDelta: 96,
+          silverDelta: 480,
+          goldDelta: 96,
+          rewardsDelta: 2,
+          totalSilver: 2480,
+          totalGold: 596,
+          answeredToday: 96,
+          answeredTotal: 96,
+        },
+        latestExchangeResults: [],
+        rewardsCatalog: [],
+        rewardsConfig: {
+          auto_exchange: true,
+          skip_if_insufficient: true,
+          budget_silver: 2400,
+          budget_gold: 500,
+          selected_ids: ['rw_skin_ticket', 'rw_exp_2x_1d', 'rw_hero_box'],
+        },
+        history: [],
+        extractedTokens: [],
+        loginFetching: false,
+        loginFetchProgress: null,
+        captchaAlert: { required: false, message: '' },
+        systemConfig: {
+          concurrency: 3,
+          start: '08:00',
+          end: '23:00',
+        },
+        webhooks: {
+          discord: '',
+          tgToken: '',
+          tgChat: '',
+        },
+      };
+
+      let eventSource = null;
+      let pollTimer = null;
+      let quizTimer = null;
+      let confirmCb = null;
+
+      function seedDemoData() {
+        const now = Date.now();
+        state.accounts = [
+          {
+            account_id: 'acc_demo_01',
+            username: 'demo_player01',
+            status: 'READY',
+            selected: true,
+            token: 'demo_rov_tok_7df8f847_99a1',
+            updated_at: now - 120000,
+            last_error: '',
+          },
+        ];
+        state.activeAccountId = 'acc_demo_01';
+
+        state.quiz = {
+          running: false,
+          step: 3,
+          headline: 'รอทำแบบทดสอบ',
+          refCode: '7df8f847',
+          answered: 40,
+          total: 96,
+          remainingAccounts: 1,
+        };
+
+        state.roundSummary = {
+          timestamp: '23/11 05:15',
+          answeredDelta: 96,
+          silverDelta: 480,
+          goldDelta: 96,
+          rewardsDelta: 2,
+          totalSilver: 2480,
+          totalGold: 596,
+          answeredToday: 96,
+          answeredTotal: 96,
+        };
+
+        state.latestExchangeResults = [
+          { reward_id: 'rw_skin_ticket', name: 'ตั๋วสุ่มสกิน', cost: 300, currency: 'SILVER', status: 'SUCCESS' },
+          { reward_id: 'rw_exp_2x_1d', name: 'บัตร EXP x2 (1 วัน)', cost: 120, currency: 'SILVER', status: 'SUCCESS' },
+          { reward_id: 'rw_hero_box', name: 'กล่องสุ่มฮีโร่', cost: 200, currency: 'GOLD', status: 'INSUFFICIENT' },
+        ];
+
+        state.rewardsCatalog = [
+          { reward_id: 'rw_skin_ticket', name: 'ตั๋วสุ่มสกิน', cost: 300, currency: 'SILVER', stock: 12 },
+          { reward_id: 'rw_exp_2x_1d', name: 'บัตร EXP x2 (1 วัน)', cost: 120, currency: 'SILVER', stock: 30 },
+          { reward_id: 'rw_hero_box', name: 'กล่องสุ่มฮีโร่', cost: 200, currency: 'GOLD', stock: 8 },
+          { reward_id: 'rw_rune_box_lv3', name: 'กล่องรูนระดับ 3 (สุ่ม)', cost: 200, currency: 'SILVER', stock: 45 },
+          { reward_id: 'rw_skin_coupon_50', name: 'คูปองส่วนลดสกิน 50', cost: 120, currency: 'GOLD', stock: 9 },
+          { reward_id: 'rw_arcana_frag', name: 'เศษรูน Arcane x500', cost: 80, currency: 'SILVER', stock: 120 },
+        ];
+
+        state.history = [
+          {
+            ref: '#7df8f847',
+            username: 'demo_player01',
+            status: 'SUCCESS',
+            timestamp: now - 300000,
+            detail: 'ตอบคำถาม 96/96 · +480 Silver · +96 Gold · แลกสำเร็จ 2/3',
+          },
+          {
+            ref: '#4ac10e92',
+            username: 'demo_player01',
+            status: 'SUCCESS',
+            timestamp: now - 86400000,
+            detail: 'ตอบคำถาม 96/96 · +480 Silver · +96 Gold · แลกสำเร็จ 3/3',
+          },
+          {
+            ref: '#1b993d20',
+            username: 'Nakroth_Smurf',
+            status: 'FAILED',
+            timestamp: now - 95400000,
+            detail: 'CAPTCHA_REQUIRED — กรุณาล็อกอินใหม่',
+          },
+        ];
+
+        state.captchaAlert = { required: false, message: '' };
+      }
+
+      // ================= LOGGING & TOASTS =================
+      function addLog(level, message) {
+        state.logs.push({ ts: Date.now(), level: String(level || 'INFO').toUpperCase(), message: String(message || '') });
+        if (state.logs.length > 200) state.logs.shift();
+        renderLogs();
+      }
+
+      function renderLogs() {
+        const countEl = document.getElementById('live-log-count');
+        const bodyEl = document.getElementById('live-log-body');
+        const chevEl = document.getElementById('live-log-chevron');
+        if (!countEl || !bodyEl) return;
+        countEl.textContent = `${state.logs.length}`;
+        bodyEl.classList.toggle('hidden', !state.logOpen);
+        if (chevEl) chevEl.classList.toggle('rotate-180', state.logOpen);
+        if (!state.logs.length) {
+          bodyEl.innerHTML = '<div class="text-zinc-500">ยังไม่มีบันทึกการทำงาน</div>';
+          return;
+        }
+        bodyEl.innerHTML = state.logs.slice().reverse().map((l) => {
+          const cls = l.level === 'SUCCESS' ? 'text-emerald-400' : l.level === 'WARN' ? 'text-amber-300' : l.level === 'ERROR' ? 'text-red-400' : 'text-violet-300';
+          return `<div class="flex gap-2 leading-relaxed"><span class="text-zinc-500 shrink-0">${escapeHtml(formatClock(l.ts))}</span><span class="${cls} shrink-0">[${escapeHtml(l.level)}]</span><span class="text-zinc-200 break-words">${escapeHtml(l.message)}</span></div>`;
+        }).join('');
+      }
+
+      function showToast(message, type = 'info') {
+        const wrap = document.getElementById('toast-container');
+        if (!wrap) return;
+        const border = type === 'success' ? 'border-emeraldok/40' : type === 'warning' ? 'border-gold/40' : type === 'error' ? 'border-garena/50' : 'border-accent/40';
+        const iconName = type === 'success' ? 'check-circle' : type === 'warning' || type === 'error' ? 'alert-triangle' : 'info';
+        const iconCls = type === 'success' ? 'text-emerald-400' : type === 'warning' ? 'text-amber-300' : type === 'error' ? 'text-red-400' : 'text-violet-300';
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto rounded-xl bg-[#14141b]/95 backdrop-blur border ${border} px-3.5 py-2.5 flex items-center gap-2.5 text-xs sm:text-sm text-zinc-100 shadow-xl`;
+        el.innerHTML = `${svgIcon(iconName, `w-4 h-4 shrink-0 ${iconCls}`)}<span class="min-w-0 break-words">${escapeHtml(message)}</span>`;
+        wrap.appendChild(el);
+        addLog(type === 'warning' ? 'WARN' : type.toUpperCase(), message);
+        setTimeout(() => { el.remove(); }, 3400);
+      }
+
+      function openConfirm(title, desc, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-desc').textContent = desc;
+        confirmCb = onConfirm;
+        const m = document.getElementById('confirm-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+      function closeConfirm() {
+        const m = document.getElementById('confirm-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        confirmCb = null;
+      }
+
+      async function copyText(text, msg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(msg, 'success');
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); showToast(msg, 'success'); } catch { showToast('ไม่สามารถคัดลอกได้', 'warning'); }
+          ta.remove();
+        }
+      }
+
+      // ================= API LAYER =================
+      async function apiRequest(path, options = {}, overrideBase) {
+        const res = await fetch(buildApiUrl(path, overrideBase), {
+          headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+          ...options,
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (!res.ok) {
+          let errMsg = `HTTP ${res.status}`;
+          try { if (ct.includes('application/json')) { const j = await res.json(); errMsg = j.error || j.message || errMsg; } } catch {}
+          throw new Error(errMsg);
+        }
+        if (!ct.includes('application/json')) throw new Error('เซิร์ฟเวอร์ไม่ได้ตอบกลับเป็น JSON');
+        return res.json();
+      }
+
+      // ================= RENDERERS =================
+      function renderHeader() {
+        const modeText = state.demoMode ? 'DEMO_MODE' : 'LIVE_API';
+        let label = 'Demo Mode';
+        let cls = 'text-gold';
+        if (!state.demoMode) {
+          if (state.streamMode === 'sse') { label = 'Real-time (SSE)'; cls = 'text-emerald-400'; }
+          else if (state.streamMode === 'polling') { label = 'Polling (3s)'; cls = 'text-amber-400'; }
+          else { label = 'ไม่สามารถเชื่อมต่อ API'; cls = 'text-red-400'; }
+        }
+        document.getElementById('header-conn-mode').textContent = modeText;
+        document.getElementById('mobile-conn-mode').textContent = modeText;
+        const hS = document.getElementById('header-stream-status');
+        const mS = document.getElementById('mobile-stream-status');
+        hS.textContent = label; hS.className = cls;
+        mS.textContent = label; mS.className = cls;
+        document.getElementById('mobile-ref-badge').textContent = `#${state.quiz.refCode}`;
+
+        const btn = document.getElementById('demo-mode-toggle');
+        const track = document.getElementById('demo-switch-track');
+        const thumb = document.getElementById('demo-switch-thumb');
+        btn.setAttribute('aria-checked', String(state.demoMode));
+        track.className = `relative inline-flex h-4 w-7 rounded-full transition-colors ${state.demoMode ? 'bg-gold' : 'bg-zinc-700'}`;
+        thumb.className = `inline-block h-3 w-3 rounded-full bg-white shadow transform translate-y-0.5 transition-transform ${state.demoMode ? 'translate-x-3.5' : 'translate-x-0.5'}`;
+      }
+
+      function renderAccountsStrip() {
+        const countEl = document.getElementById('account-pool-count');
+        const rowEl = document.getElementById('account-chips-row');
+        const selectAllBtn = document.getElementById('toggle-select-all-btn');
+        countEl.textContent = `${state.accounts.length}/${MAX_ACCOUNTS}`;
+
+        const selectedCount = state.accounts.filter((a) => a.selected).length;
+        selectAllBtn.textContent = selectedCount > 0 && selectedCount === state.accounts.length ? 'ไม่เลือกเลย' : 'เลือกทั้งหมด';
+
+        const addChip = `
+          <button type="button" id="chip-add-account-btn" class="min-h-[42px] px-3.5 rounded-full border border-dashed border-white/25 hover:border-accent/60 bg-white/[0.02] hover:bg-accent/10 text-xs font-medium text-zinc-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors">
+            ${svgIcon('plus', 'w-3.5 h-3.5')}
+            <span>เพิ่มบัญชี</span>
+          </button>
+        `;
+
+        const chipsHtml = state.accounts.map((acc) => {
+          const masked = escapeHtml(maskUsername(acc.username));
+          const initial = escapeHtml((acc.username || '?').charAt(0).toUpperCase());
+          const isActive = acc.account_id === state.activeAccountId;
+          const statusColor = acc.status === 'READY' ? 'bg-gold' : acc.status === 'RUNNING' ? 'bg-cyanbtn' : acc.status === 'NEED_LOGIN' || acc.status === 'FAILED' ? 'bg-garena' : 'bg-emeraldok';
+          return `
+            <div class="min-h-[42px] pl-1.5 pr-2 rounded-full border ${isActive ? 'border-garena/55 bg-garena/[0.08]' : 'border-white/15 bg-obsidian'} inline-flex items-center gap-2 shrink-0 transition-colors">
+              <button type="button" data-toggle-acc="${escapeHtml(acc.account_id)}" aria-label="เลือกบัญชี ${masked}" class="w-6 h-6 rounded-full flex items-center justify-center transition-colors ${acc.selected ? 'bg-emeraldok text-slate-950' : 'border border-zinc-600 text-transparent hover:border-zinc-400'}">
+                ${svgIcon('check', 'w-3.5 h-3.5')}
+              </button>
+              <button type="button" data-focus-acc="${escapeHtml(acc.account_id)}" class="inline-flex items-center gap-1.5 text-left">
+                <span class="w-6 h-6 rounded-full bg-zinc-700 text-[11px] font-bold text-white flex items-center justify-center">${initial}</span>
+                <span class="w-2 h-2 rounded-full ${statusColor}"></span>
+                <span class="text-xs font-mono font-medium text-white">${masked}</span>
+              </button>
+              <button type="button" data-remove-acc="${escapeHtml(acc.account_id)}" aria-label="ลบบัญชี ${masked}" class="w-6 h-6 rounded-full text-zinc-500 hover:text-red-300 hover:bg-garena/20 flex items-center justify-center transition-colors">
+                ${svgIcon('x', 'w-3.5 h-3.5')}
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        rowEl.innerHTML = addChip + chipsHtml;
+
+        const activeAcc = state.accounts.find((a) => a.account_id === state.activeAccountId) || state.accounts[0];
+        const avatarEl = document.getElementById('active-account-avatar');
+        const nameEl = document.getElementById('active-account-name');
+        const subEl = document.getElementById('active-account-subtitle');
+        if (activeAcc) {
+          avatarEl.textContent = (activeAcc.username || '?').charAt(0).toUpperCase();
+          nameEl.textContent = maskUsername(activeAcc.username);
+          subEl.textContent = activeAcc.status === 'NEED_LOGIN' ? 'ต้องยืนยันตัวตน / ล็อกอินใหม่' : 'บัญชีที่กำลังใช้อยู่';
+        } else {
+          avatarEl.textContent = '+';
+          nameEl.textContent = 'ยังไม่มีบัญชี';
+          subEl.textContent = 'กดเพิ่มบัญชีเพื่อเข้าสู่ระบบ Garena';
+        }
+      }
+
+      function renderHomeStatusCard() {
+        const selectedCount = state.accounts.filter((a) => a.selected).length;
+        document.getElementById('quiz-ref-code').textContent = `#${state.quiz.refCode}`;
+
+        // Subtabs
+        document.querySelectorAll('.main-subtab-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-main-subtab') === state.mainSubtab;
+          btn.setAttribute('aria-selected', String(active));
+          btn.className = `main-subtab-btn pb-3 border-b-2 text-sm inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${active ? 'border-violet-500 font-semibold text-white' : 'border-transparent font-medium text-zinc-400 hover:text-zinc-200'}`;
+        });
+        document.getElementById('subpanel-status').classList.toggle('hidden', state.mainSubtab !== 'status');
+        document.getElementById('subpanel-config').classList.toggle('hidden', state.mainSubtab !== 'config');
+
+        // 4-step stepper
+        const step = state.quiz.step;
+        const fillPct = step <= 1 ? 0 : step === 2 ? 33 : step === 3 ? 66 : 100;
+        document.getElementById('stepper-line-fill').style.width = `${fillPct}%`;
+
+        document.querySelectorAll('.step-node').forEach((node) => {
+          const idx = Number(node.getAttribute('data-step-idx'));
+          const circle = node.querySelector('.step-circle');
+          const label = node.querySelector('.step-label');
+          if (idx < step || (step === 4 && idx === 4)) {
+            circle.className = 'step-circle w-8 h-8 rounded-full bg-emeraldok text-white text-xs font-bold flex items-center justify-center tabular-nums';
+            label.className = 'step-label text-[10px] sm:text-[11px] font-medium text-emerald-400 text-center leading-tight whitespace-nowrap';
+          } else if (idx === step) {
+            circle.className = 'step-circle w-8 h-8 rounded-full bg-accent text-white text-xs font-bold flex items-center justify-center tabular-nums ring-4 ring-accent/20';
+            label.className = 'step-label text-[10px] sm:text-[11px] font-semibold text-violet-300 text-center leading-tight whitespace-nowrap';
+          } else {
+            circle.className = 'step-circle w-8 h-8 rounded-full bg-zinc-800 text-zinc-400 text-xs font-bold flex items-center justify-center tabular-nums';
+            label.className = 'step-label text-[10px] sm:text-[11px] font-medium text-zinc-500 text-center leading-tight whitespace-nowrap';
+          }
+        });
+
+        const iconEl = document.getElementById('quiz-status-icon');
+        iconEl.innerHTML = svgIcon(state.quiz.running ? 'activity' : step === 4 ? 'check-circle' : 'clock', `w-5 h-5 ${state.quiz.running ? 'text-violet-300' : step === 4 ? 'text-emerald-400' : 'text-zinc-300'}`);
+        document.getElementById('quiz-status-headline').textContent = state.quiz.headline;
+
+        const progWrap = document.getElementById('quiz-progress-wrap');
+        const showProg = state.quiz.running || (step === 4 && state.quiz.answered > 0);
+        progWrap.classList.toggle('hidden', !showProg);
+        const pct = calcQuizPercent(state.quiz.answered, state.quiz.total);
+        document.getElementById('quiz-progress-bar').style.width = `${pct}%`;
+        document.getElementById('quiz-progress-caption').textContent = `${pct}% · ตอบคำถาม ${state.quiz.answered}/${state.quiz.total}`;
+
+        document.getElementById('quiz-idle-actions').classList.toggle('hidden', state.quiz.running);
+        document.getElementById('quiz-running-actions').classList.toggle('hidden', !state.quiz.running);
+
+        const startBtn = document.getElementById('start-all-quiz-btn');
+        startBtn.disabled = selectedCount === 0;
+        document.getElementById('start-all-quiz-label').textContent = `ตอบคำถาม ทุกบัญชี (${selectedCount})`;
+        document.getElementById('quiz-running-title').textContent = `กำลังตอบ · เหลือ ${Math.max(1, state.quiz.remainingAccounts)} บัญชี`;
+
+        const capBanner = document.getElementById('home-captcha-banner');
+        capBanner.classList.toggle('hidden', !state.captchaAlert.required);
+        if (state.captchaAlert.message) {
+          document.getElementById('home-captcha-text').textContent = state.captchaAlert.message;
+        }
+
+        // Inline reward options
+        const selSet = new Set(state.rewardsConfig.selected_ids || []);
+        document.getElementById('inline-config-count').textContent = `เลือก ${selSet.size} รายการ`;
+        document.getElementById('inline-reward-options').innerHTML = state.rewardsCatalog.map((item) => {
+          const checked = selSet.has(item.reward_id);
+          const curColor = item.currency === 'GOLD' ? 'text-gold' : 'text-zinc-300';
+          return `
+            <label class="min-h-[52px] px-3.5 py-2.5 rounded-xl bg-obsidian border ${checked ? 'border-accent/55 bg-accent/[0.08]' : 'border-white/[0.08]'} flex items-center justify-between gap-3 cursor-pointer transition-colors">
+              <span class="flex items-center gap-3 min-w-0">
+                <input type="checkbox" data-toggle-reward="${escapeHtml(item.reward_id)}" ${checked ? 'checked' : ''} class="h-4 w-4 rounded accent-violet-500 shrink-0" />
+                <span class="min-w-0">
+                  <span class="block text-sm font-medium text-white truncate">${escapeHtml(item.name)}</span>
+                  <span class="block text-[11px] font-mono ${curColor}">${escapeHtml(item.cost)} ${escapeHtml(item.currency)} · คงเหลือ ${escapeHtml(item.stock)}</span>
+                </span>
+              </span>
+            </label>
+          `;
+        }).join('');
+      }
+
+      function renderRoundSummaryCard() {
+        const s = state.roundSummary;
+        document.getElementById('round-summary-time').textContent = s.timestamp;
+        document.getElementById('stat-delta-answered').textContent = `+${s.answeredDelta}`;
+        document.getElementById('stat-delta-silver').textContent = `+${s.silverDelta}`;
+        document.getElementById('stat-delta-gold').textContent = `+${s.goldDelta}`;
+        document.getElementById('stat-delta-rewards').textContent = `+${s.rewardsDelta}`;
+
+        document.querySelectorAll('.result-tab-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-result-tab') === state.resultTab;
+          btn.setAttribute('aria-selected', String(active));
+          btn.className = `result-tab-btn min-h-[38px] px-2 sm:px-3.5 rounded-xl text-[11px] sm:text-sm inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors ${active ? 'font-semibold bg-accent border border-accent text-white' : 'font-medium bg-obsidian border border-white/10 text-zinc-300 hover:text-white'}`;
+        });
+
+        document.getElementById('result-panel-exchange').classList.toggle('hidden', state.resultTab !== 'exchange');
+        document.getElementById('result-panel-points').classList.toggle('hidden', state.resultTab !== 'points');
+        document.getElementById('result-panel-history').classList.toggle('hidden', state.resultTab !== 'history');
+
+        const sum = summarizeExchangeResults(state.latestExchangeResults);
+        document.getElementById('exchange-summary-badge').textContent = `สำเร็จ ${sum.successCount}/${sum.totalCount}`;
+        document.getElementById('latest-exchange-list').innerHTML = state.latestExchangeResults.map((item) => {
+          const st = String(item.status || '').toUpperCase();
+          const ok = st === 'SUCCESS';
+          const insuff = st === 'INSUFFICIENT';
+          const statusText = ok ? 'แลกสำเร็จ' : insuff ? 'แต้มไม่พอ' : 'แลกไม่สำเร็จ';
+          const statusCls = ok ? 'text-emerald-400' : insuff ? 'text-amber-400' : 'text-red-400';
+          const rowBorder = ok ? 'border-white/[0.08]' : insuff ? 'border-gold/30 bg-gold/[0.04]' : 'border-garena/30';
+          return `
+            <div class="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-obsidian border ${rowBorder} flex items-center justify-between gap-2 text-xs sm:text-sm">
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
+                <span class="font-semibold text-white truncate">${escapeHtml(item.name)}</span>
+                <span class="font-mono text-xs ${item.currency === 'GOLD' ? 'text-gold' : 'text-zinc-400'} tabular-nums">${escapeHtml(item.cost)} ${escapeHtml(item.currency === 'GOLD' ? 'Gold' : 'Silver')}</span>
+              </div>
+              <span class="inline-flex items-center gap-1 font-semibold text-xs ${statusCls} whitespace-nowrap shrink-0">
+                ${svgIcon(ok ? 'check-circle' : 'alert-triangle', 'w-3.5 h-3.5')}
+                <span>${statusText}</span>
+              </span>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('total-silver-val').textContent = s.totalSilver.toLocaleString('en-US');
+        document.getElementById('total-gold-val').textContent = s.totalGold.toLocaleString('en-US');
+        document.getElementById('total-answered-val').textContent = `${s.answeredToday}/${s.answeredTotal}`;
+
+        document.getElementById('result-panel-history').innerHTML = state.history.slice(0, 4).map((h) => {
+          const ok = String(h.status || '').toUpperCase() === 'SUCCESS';
+          return `
+            <div class="rounded-xl bg-obsidian border border-white/[0.07] px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs">
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold text-white">${escapeHtml(maskUsername(h.username))}</span>
+                  <span class="font-mono text-zinc-500">${escapeHtml(h.ref || '')}</span>
+                </div>
+                <div class="text-zinc-400 truncate">${escapeHtml(h.detail || '')}</div>
+              </div>
+              <span class="font-mono font-semibold shrink-0 ${ok ? 'text-emerald-400' : 'text-red-400'}">${ok ? 'สำเร็จ' : 'ล้มเหลว'}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderLoginTab() {
+        const running = state.quiz.running ? Math.max(1, state.accounts.filter((a) => a.selected).length) : 0;
+        const queued = state.accounts.filter((a) => a.status === 'QUEUED').length;
+        document.getElementById('login-running-count').textContent = String(running);
+        document.getElementById('login-queued-count').textContent = String(queued);
+
+        const isBatch = state.loginMode === 'batch';
+        document.getElementById('login-single-fields').classList.toggle('hidden', isBatch);
+        document.getElementById('login-batch-fields').classList.toggle('hidden', !isBatch);
+        document.querySelectorAll('.login-mode-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-login-mode') === state.loginMode;
+          btn.setAttribute('aria-selected', String(active));
+          btn.className = `login-mode-btn min-h-[42px] rounded-xl text-sm transition-colors ${active ? 'font-semibold bg-garena/15 border border-garena/55 text-red-100' : 'font-medium bg-obsidian border border-white/10 text-zinc-400 hover:text-white'}`;
+        });
+        document.getElementById('garena-submit-label').textContent = isBatch ? 'เข้าสู่ระบบและดึง Token ทั้งหมด' : 'เข้าสู่ระบบ Garena';
+        document.getElementById('garena-submit-btn').disabled = state.loginFetching;
+        document.getElementById('login-security-note').textContent = state.demoMode
+          ? 'โหมด Demo: จำลองการลงชื่อเข้าใช้และสร้าง Token ตัวอย่างเท่านั้น ไม่ส่งรหัสผ่านออกภายนอก'
+          : 'ไม่บันทึกรหัสผ่านในเบราว์เซอร์ · โหมดจริงส่งไปยัง server.js (POST /api/auth/login)';
+
+        const ta = document.getElementById('login-batch-textarea');
+        const dd = document.getElementById('login-batch-dedupe');
+        const p = parseCredentialLines(ta.value, dd.checked);
+        const parts = [`พร้อมดึง <span class="text-emerald-400 font-semibold">${p.valid.length}</span>`];
+        if (p.duplicateCount > 0) parts.push(`ซ้ำ <span class="text-amber-300 font-semibold">${p.duplicateCount}</span>`);
+        parts.push(`ไม่ถูกต้อง <span class="${p.invalidCount > 0 ? 'text-red-400 font-semibold' : 'text-zinc-400'}">${p.invalidCount}</span>`);
+        document.getElementById('login-batch-preview').innerHTML = parts.join(' · ');
+
+        const prog = state.loginFetchProgress;
+        const pBox = document.getElementById('login-fetch-progress');
+        pBox.classList.toggle('hidden', !prog);
+        if (prog) {
+          document.getElementById('login-fetch-title').textContent = prog.title;
+          document.getElementById('login-fetch-step').textContent = `ขั้น ${prog.step}/4`;
+          document.getElementById('login-fetch-detail').textContent = prog.detail;
+          document.querySelectorAll('#login-fetch-bars > div').forEach((bar, i) => {
+            const n = i + 1;
+            bar.className = `h-1.5 rounded-full ${prog.state === 'error' && n === prog.step ? 'bg-garena' : prog.state === 'success' || n < prog.step ? 'bg-emeraldok' : n === prog.step ? 'bg-accent' : 'bg-zinc-800'}`;
+          });
+        }
+
+        const extCard = document.getElementById('extracted-tokens-card');
+        extCard.classList.toggle('hidden', state.extractedTokens.length === 0);
+        document.getElementById('extracted-count').textContent = String(state.extractedTokens.length);
+        document.getElementById('extracted-tokens-list').innerHTML = state.extractedTokens.map((item, idx) => `
+          <div class="p-3.5 flex items-center justify-between gap-3 text-xs">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-white">${escapeHtml(item.username)}</span>
+                <span class="font-mono ${item.status === 'SUCCESS' ? 'text-emerald-400' : 'text-amber-400'}">${escapeHtml(item.status === 'SUCCESS' ? 'สำเร็จ' : item.status)}</span>
+              </div>
+              <div class="font-mono text-zinc-400 truncate">${escapeHtml(item.revealed ? item.token : maskToken(item.token))}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-reveal-tok="${idx}" class="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 flex items-center justify-center">${svgIcon(item.revealed ? 'eye-off' : 'eye', 'w-3.5 h-3.5')}</button>
+              <button type="button" data-copy-tok="${idx}" class="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 flex items-center justify-center">${svgIcon('copy', 'w-3.5 h-3.5')}</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderRewardsTab() {
+        const auto = Boolean(state.rewardsConfig.auto_exchange);
+        document.getElementById('rewards-auto-toggle').setAttribute('aria-checked', String(auto));
+        document.getElementById('rewards-auto-track').className = `relative inline-flex h-5 w-9 rounded-full transition-colors ${auto ? 'bg-gold' : 'bg-zinc-700'}`;
+        document.getElementById('rewards-auto-thumb').className = `inline-block h-4 w-4 rounded-full bg-white shadow transform translate-y-0.5 transition-transform ${auto ? 'translate-x-4' : 'translate-x-0.5'}`;
+        document.getElementById('budget-silver').value = String(state.rewardsConfig.budget_silver);
+        document.getElementById('budget-gold').value = String(state.rewardsConfig.budget_gold);
+        document.getElementById('skip-insufficient-checkbox').checked = Boolean(state.rewardsConfig.skip_if_insufficient);
+
+        const selSet = new Set(state.rewardsConfig.selected_ids || []);
+        document.getElementById('rewards-catalog-grid').innerHTML = state.rewardsCatalog.map((item) => {
+          const checked = selSet.has(item.reward_id);
+          return `
+            <label class="p-3.5 rounded-xl bg-obsidian border ${checked ? 'border-gold/50 bg-gold/[0.05]' : 'border-white/[0.08]'} flex items-start justify-between gap-3 cursor-pointer transition-colors">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <input type="checkbox" data-toggle-reward="${escapeHtml(item.reward_id)}" ${checked ? 'checked' : ''} class="mt-0.5 h-4 w-4 rounded accent-amber-500 shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-white truncate">${escapeHtml(item.name)}</div>
+                  <div class="text-xs font-mono ${item.currency === 'GOLD' ? 'text-gold' : 'text-zinc-400'}">${escapeHtml(item.cost)} ${escapeHtml(item.currency)}</div>
+                </div>
+              </div>
+              <span class="text-[11px] font-mono text-zinc-500 shrink-0">เหลือ ${escapeHtml(item.stock)}</span>
+            </label>
+          `;
+        }).join('');
+      }
+
+      function renderHistoryTab() {
+        document.querySelectorAll('.hist-filter-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-hist-filter') === state.historyFilter;
+          btn.className = `hist-filter-btn min-h-[34px] px-3 rounded-lg text-xs transition-colors ${active ? 'font-semibold bg-accent text-white' : 'font-medium bg-obsidian border border-white/10 text-zinc-400 hover:text-white'}`;
+        });
+        const list = state.history.filter((h) => state.historyFilter === 'ALL' || String(h.status || '').toUpperCase() === state.historyFilter);
+        const container = document.getElementById('full-history-list');
+        if (!list.length) {
+          container.innerHTML = '<div class="py-8 text-center text-sm text-zinc-500">ไม่มีรายการประวัติในหมวดนี้</div>';
+          return;
+        }
+        container.innerHTML = list.map((h) => {
+          const ok = String(h.status || '').toUpperCase() === 'SUCCESS';
+          return `
+            <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-semibold text-white">${escapeHtml(maskUsername(h.username))}</span>
+                  <span class="font-mono text-xs text-zinc-500">${escapeHtml(h.ref || '')}</span>
+                  <span class="font-mono text-xs text-zinc-500">${escapeHtml(formatShortThaiTime(h.timestamp))}</span>
+                </div>
+                <div class="text-xs text-zinc-400">${escapeHtml(h.detail || '')}</div>
+              </div>
+              <span class="font-mono text-xs font-semibold shrink-0 ${ok ? 'text-emerald-400' : 'text-red-400'}">${ok ? 'สำเร็จ' : 'ล้มเหลว'}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderSettingsTab() {
+        const saved = (() => { try { return localStorage.getItem(API_OVERRIDE_KEY) || ''; } catch { return ''; } })();
+        const input = document.getElementById('api-url-input');
+        if (document.activeElement !== input) input.value = saved;
+        const active = getActiveApiBaseUrl();
+        document.getElementById('api-url-active-badge').textContent = active ? `ใช้งานอยู่: ${active}` : 'ใช้งานอยู่: Same-Origin ("")';
+        document.getElementById('concurrency-range').value = String(state.systemConfig.concurrency);
+        document.getElementById('concurrency-val').textContent = String(state.systemConfig.concurrency);
+        document.getElementById('tw-start').value = state.systemConfig.start;
+        document.getElementById('tw-end').value = state.systemConfig.end;
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderAccountsStrip();
+        renderHomeStatusCard();
+        renderRoundSummaryCard();
+        renderLoginTab();
+        renderRewardsTab();
+        renderHistoryTab();
+        renderSettingsTab();
+        renderLogs();
+      }
+
+      function switchTab(tabId) {
+        const valid = ['home', 'login', 'rewards', 'history', 'settings'];
+        const target = valid.includes(tabId) ? tabId : 'home';
+        state.activeTab = target;
+        savePrefs({ last_tab: target });
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${target}`));
+        document.querySelectorAll('.sidebar-nav-btn').forEach((b) => {
+          const active = b.getAttribute('data-nav-tab') === target;
+          b.className = `sidebar-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm transition-colors text-left ${active ? 'font-semibold bg-accent/15 text-violet-300' : 'font-medium text-zinc-400 hover:text-white hover:bg-white/[0.04]'}`;
+        });
+        document.querySelectorAll('.mobile-nav-btn').forEach((b) => {
+          const active = b.getAttribute('data-nav-tab') === target;
+          b.className = `mobile-nav-btn h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${active ? 'text-violet-400' : 'text-zinc-400'}`;
+        });
+        if (window.scrollY > 80) window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+
+      // ================= ACTIONS =================
+      function stopQuizTimer() {
+        if (quizTimer) { clearInterval(quizTimer); quizTimer = null; }
+      }
+
+      function startQuizRunner() {
+        const selected = state.accounts.filter((a) => a.selected);
+        if (!selected.length) {
+          showToast('กรุณาเลือกบัญชีอย่างน้อย 1 บัญชี', 'warning');
+          return;
+        }
+        if (state.demoMode) {
+          stopQuizTimer();
+          state.quiz.running = true;
+          state.quiz.step = 3;
+          state.quiz.headline = 'กำลังทำแบบทดสอบ...';
+          state.quiz.answered = 40;
+          state.quiz.total = 96;
+          state.quiz.remainingAccounts = selected.length;
+          state.quiz.refCode = Math.random().toString(16).slice(2, 10);
+          renderAll();
+          showToast(`เริ่มตอบคำถามรูน ${selected.length} บัญชี (Demo)`, 'info');
+
+          quizTimer = setInterval(() => {
+            if (!state.quiz.running) { stopQuizTimer(); return; }
+            state.quiz.answered = Math.min(state.quiz.total, state.quiz.answered + 8);
+            if (state.quiz.answered >= state.quiz.total) {
+              stopQuizTimer();
+              state.quiz.running = false;
+              state.quiz.step = 4;
+              state.quiz.headline = 'ตอบคำถามเสร็จสมบูรณ์';
+              state.quiz.remainingAccounts = 0;
+
+              const roundTime = formatShortThaiTime(Date.now());
+              state.roundSummary.timestamp = roundTime;
+              state.roundSummary.answeredDelta = 96 * selected.length;
+              state.roundSummary.silverDelta = 480 * selected.length;
+              state.roundSummary.goldDelta = 96 * selected.length;
+              state.roundSummary.totalSilver += state.roundSummary.silverDelta;
+              state.roundSummary.totalGold += state.roundSummary.goldDelta;
+              state.roundSummary.answeredToday = 96;
+
+              // Simulate auto-exchange results
+              if (state.rewardsConfig.auto_exchange) {
+                let sBudget = state.rewardsConfig.budget_silver;
+                let gBudget = state.rewardsConfig.budget_gold;
+                const results = [];
+                let okCnt = 0;
+                state.rewardsCatalog
+                  .filter((r) => state.rewardsConfig.selected_ids.includes(r.reward_id))
+                  .forEach((r) => {
+                    if (r.currency === 'SILVER' && sBudget >= r.cost) {
+                      sBudget -= r.cost;
+                      okCnt += 1;
+                      results.push({ reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'SUCCESS' });
+                    } else if (r.currency === 'GOLD' && gBudget >= r.cost && r.reward_id !== 'rw_hero_box') {
+                      gBudget -= r.cost;
+                      okCnt += 1;
+                      results.push({ reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'SUCCESS' });
+                    } else {
+                      results.push({ reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'INSUFFICIENT' });
+                    }
+                  });
+                state.latestExchangeResults = results;
+                state.roundSummary.rewardsDelta = okCnt;
+              }
+
+              state.history.unshift({
+                ref: `#${state.quiz.refCode}`,
+                username: selected[0].username,
+                status: 'SUCCESS',
+                timestamp: Date.now(),
+                detail: `ตอบคำถาม 96/96 · +${state.roundSummary.silverDelta} Silver · +${state.roundSummary.goldDelta} Gold`,
+              });
+              state.resultTab = 'exchange';
+              renderAll();
+              showToast('ตอบคำถามเสร็จสิ้น! สรุปผลและแลกรางวัลรอบล่าสุดแล้ว', 'success');
+              return;
+            }
+            renderHomeStatusCard();
+          }, 420);
+          return;
+        }
+
+        apiRequest('/api/jobs/start', {
+          method: 'POST',
+          body: JSON.stringify({ account_ids: selected.map((a) => a.account_id) }),
+        }).then(() => {
+          state.quiz.running = true;
+          state.quiz.step = 3;
+          state.quiz.headline = 'กำลังทำแบบทดสอบ...';
+          renderAll();
+          showToast(`เริ่มคิวงาน ${selected.length} บัญชีแล้ว`, 'success');
+        }).catch((err) => {
+          showToast(`เริ่มงานไม่สำเร็จ: ${err.message}`, 'error');
+        });
+      }
+
+      function stopQuizRunner() {
+        stopQuizTimer();
+        state.quiz.running = false;
+        state.quiz.headline = 'หยุดการทำงานชั่วคราว';
+        renderAll();
+        if (!state.demoMode) {
+          apiRequest('/api/jobs/stop', { method: 'POST' }).catch(() => {});
+        }
+        showToast('หยุดการตอบคำถามแล้ว', 'warning');
+      }
+
+      function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+      async function performLogin(username, password, label = '') {
+        const prefix = label ? `${label} ` : '';
+        const setP = (step, detail, pState = 'running') => {
+          const verb = pState === 'success' ? 'เข้าสู่ระบบสำเร็จ' : pState === 'error' ? 'ไม่สำเร็จ' : 'กำลังลงชื่อเข้าใช้';
+          state.loginFetchProgress = { title: `${prefix}${verb}: ${username}`, step, detail, state: pState };
+          renderLoginTab();
+        };
+
+        if (state.demoMode) {
+          setP(1, 'กำลังเปิดหน้า Garena OAuth (Demo)...');
+          await sleep(320);
+          setP(2, 'กำลังยืนยันบัญชีผู้ใช้ (Demo)...');
+          await sleep(360);
+          setP(3, 'กำลังตรวจสอบสิทธิ์เซสชัน...');
+          await sleep(320);
+          const token = `demo_rov_tok_${Date.now().toString(36)}_${Math.random().toString(16).slice(2, 8)}`;
+          const existIdx = state.accounts.findIndex((a) => a.username.toLowerCase() === username.toLowerCase());
+          const id = existIdx >= 0 ? state.accounts[existIdx].account_id : `acc_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+          const accObj = { account_id: id, username, status: 'READY', selected: true, token, updated_at: Date.now(), last_error: '' };
+          if (existIdx >= 0) state.accounts[existIdx] = accObj;
+          else if (state.accounts.length < MAX_ACCOUNTS) state.accounts.push(accObj);
+          state.activeAccountId = id;
+          state.extractedTokens.unshift({ username, token, status: 'SUCCESS', revealed: false });
+          state.captchaAlert = { required: false, message: '' };
+          setP(4, 'ดึง Token (Demo) สำเร็จและเพิ่มเข้าบัญชีของคุณแล้ว', 'success');
+          return true;
+        }
+
+        try {
+          setP(1, `ส่งคำขอไปที่ ${buildApiUrl('/api/auth/login')}`);
+          const raw = await apiRequest('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ username, password, mode: 'credentials', auto_queue: false }),
+          });
+          const norm = extractTokenFromAuthResponse(raw, username);
+          if (norm.captcha_required) {
+            state.captchaAlert = { required: true, message: norm.message || `${username} ติด CAPTCHA_REQUIRED` };
+            setP(3, state.captchaAlert.message, 'error');
+            return false;
+          }
+          const id = `acc_${Date.now()}`;
+          state.accounts.push({ account_id: id, username: norm.username || username, status: 'READY', selected: true, token: norm.token, updated_at: Date.now(), last_error: '' });
+          state.activeAccountId = id;
+          if (norm.token) state.extractedTokens.unshift({ username: norm.username || username, token: norm.token, status: 'SUCCESS', revealed: false });
+          setP(4, 'เข้าสู่ระบบสำเร็จ', 'success');
+          return true;
+        } catch (err) {
+          setP(3, err.message || 'ล็อกอินไม่สำเร็จ', 'error');
+          showToast(`ล็อกอิน ${username} ไม่สำเร็จ: ${err.message}`, 'error');
+          return false;
+        }
+      }
+
+      // ================= LIVE SSE / POLLING =================
+      function stopRealtime() {
+        if (eventSource) { try { eventSource.close(); } catch {} eventSource = null; }
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      }
+
+      function applyLiveStatus(data) {
+        if (!data || typeof data !== 'object') return;
+        if (typeof data.running === 'boolean') state.quiz.running = data.running;
+        if (data.ref_code) state.quiz.refCode = String(data.ref_code);
+        if (Array.isArray(data.active_jobs) && data.active_jobs.length) {
+          const j = data.active_jobs[0];
+          state.quiz.step = Number(j.step) || state.quiz.step;
+          state.quiz.headline = j.step_label || state.quiz.headline;
+        }
+        renderHeader();
+        renderHomeStatusCard();
+      }
+
+      async function loadLiveData() {
+        const statusData = await apiRequest('/api/jobs/status');
+        applyLiveStatus(statusData);
+        try {
+          const cat = await apiRequest('/api/rewards/catalog');
+          if (Array.isArray(cat.items || cat)) state.rewardsCatalog = cat.items || cat;
+        } catch {}
+        try {
+          const hist = await apiRequest('/api/history');
+          if (Array.isArray(hist.items || hist)) state.history = hist.items || hist;
+        } catch {}
+        renderAll();
+      }
+
+      function startPolling() {
+        stopRealtime();
+        state.streamMode = 'polling';
+        renderHeader();
+        pollTimer = setInterval(async () => {
+          if (state.demoMode) return;
+          try { applyLiveStatus(await apiRequest('/api/jobs/status')); } catch {
+            state.streamMode = 'offline';
+            renderHeader();
+          }
+        }, 3000);
+      }
+
+      function connectSSE() {
+        stopRealtime();
+        if (typeof EventSource === 'undefined') { startPolling(); return; }
+        try {
+          eventSource = new EventSource(buildApiUrl('/api/events'));
+          eventSource.onopen = () => { state.streamMode = 'sse'; renderHeader(); };
+          eventSource.addEventListener('status', (e) => { try { applyLiveStatus(JSON.parse(e.data)); } catch {} });
+          eventSource.addEventListener('history', (e) => {
+            try { state.history.unshift(JSON.parse(e.data)); renderRoundSummaryCard(); renderHistoryTab(); } catch {}
+          });
+          eventSource.addEventListener('exchange', (e) => {
+            try {
+              const d = JSON.parse(e.data);
+              if (Array.isArray(d.results)) state.latestExchangeResults = d.results;
+              renderRoundSummaryCard();
+            } catch {}
+          });
+          eventSource.addEventListener('daily_reset', () => {
+            state.roundSummary.answeredToday = 0;
+            renderRoundSummaryCard();
+            showToast('รีเซ็ตสถิติรายวันเรียบร้อยแล้ว', 'info');
+          });
+          eventSource.onerror = () => startPolling();
+        } catch {
+          startPolling();
+        }
+      }
+
+      async function setDemoMode(enabled) {
+        state.demoMode = Boolean(enabled);
+        savePrefs({ demo_mode: state.demoMode });
+        stopQuizTimer();
+        if (state.demoMode) {
+          stopRealtime();
+          state.streamMode = 'demo';
+          seedDemoData();
+          renderAll();
+          showToast('เปิดใช้งาน Demo Mode แล้ว', 'info');
+        } else {
+          try {
+            await loadLiveData();
+            connectSSE();
+            showToast('เชื่อมต่อ server.js จริงแล้ว', 'success');
+          } catch (err) {
+            state.streamMode = 'offline';
+            renderAll();
+            showToast(`เชื่อมต่อ server.js ไม่สำเร็จ: ${err.message}`, 'error');
+          }
+        }
+      }
+
+      // ================= EVENTS =================
+      function openGuide() {
+        const m = document.getElementById('guide-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+      function closeGuide() {
+        const m = document.getElementById('guide-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('[data-nav-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.getAttribute('data-nav-tab')));
+        });
+
+        document.getElementById('header-guide-btn').addEventListener('click', openGuide);
+        document.getElementById('sidebar-guide-btn').addEventListener('click', openGuide);
+        document.getElementById('guide-close-x').addEventListener('click', closeGuide);
+        document.getElementById('guide-close-btn').addEventListener('click', closeGuide);
+        document.getElementById('guide-go-btn').addEventListener('click', () => { closeGuide(); switchTab('home'); });
+        document.getElementById('guide-modal').addEventListener('click', (e) => { if (e.target.id === 'guide-modal') closeGuide(); });
+
+        document.getElementById('demo-mode-toggle').addEventListener('click', () => setDemoMode(!state.demoMode));
+        document.getElementById('header-reset-btn').addEventListener('click', () => {
+          openConfirm('ยืนยัน Daily Reset', 'รีเซ็ตตัวนับคำถามและสถิติรอบวันนี้กลับเป็น 0 ใช่หรือไม่?', () => {
+            state.roundSummary.answeredDelta = 0;
+            state.roundSummary.silverDelta = 0;
+            state.roundSummary.goldDelta = 0;
+            state.roundSummary.rewardsDelta = 0;
+            state.roundSummary.answeredToday = 0;
+            renderRoundSummaryCard();
+            showToast('รีเซ็ตสถิติรายวันเรียบร้อยแล้ว', 'success');
+          });
+        });
+        document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirm);
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+          const fn = confirmCb;
+          closeConfirm();
+          if (typeof fn === 'function') fn();
+        });
+
+        // Account Strip events
+        document.getElementById('account-chips-row').addEventListener('click', (e) => {
+          if (e.target.closest('#chip-add-account-btn')) {
+            switchTab('login');
+            setTimeout(() => document.getElementById('login-username')?.focus(), 120);
+            return;
+          }
+          const toggle = e.target.closest('[data-toggle-acc]');
+          if (toggle) {
+            const acc = state.accounts.find((a) => a.account_id === toggle.getAttribute('data-toggle-acc'));
+            if (acc) { acc.selected = !acc.selected; renderAccountsStrip(); renderHomeStatusCard(); }
+            return;
+          }
+          const focus = e.target.closest('[data-focus-acc]');
+          if (focus) {
+            state.activeAccountId = focus.getAttribute('data-focus-acc');
+            renderAccountsStrip();
+            return;
+          }
+          const rm = e.target.closest('[data-remove-acc]');
+          if (rm) {
+            const id = rm.getAttribute('data-remove-acc');
+            state.accounts = state.accounts.filter((a) => a.account_id !== id);
+            if (state.activeAccountId === id) state.activeAccountId = state.accounts[0]?.account_id || '';
+            renderAccountsStrip();
+            renderHomeStatusCard();
+            showToast('นำบัญชีออกจากรายการแล้ว', 'info');
+          }
+        });
+
+        document.getElementById('toggle-select-all-btn').addEventListener('click', () => {
+          const allSel = state.accounts.length > 0 && state.accounts.every((a) => a.selected);
+          state.accounts.forEach((a) => { a.selected = !allSel; });
+          renderAccountsStrip();
+          renderHomeStatusCard();
+        });
+        document.getElementById('switch-account-btn').addEventListener('click', () => {
+          switchTab('login');
+          setTimeout(() => document.getElementById('login-username')?.focus(), 120);
+        });
+
+        // Main subtabs
+        document.querySelectorAll('.main-subtab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.mainSubtab = btn.getAttribute('data-main-subtab');
+            renderHomeStatusCard();
+          });
+        });
+
+        document.getElementById('status-refresh-btn').addEventListener('click', async () => {
+          if (state.demoMode) {
+            renderAll();
+            showToast('รีเฟรชสถานะล่าสุดแล้ว (Demo)', 'info');
+            return;
+          }
+          try { await loadLiveData(); showToast('อัปเดตสถานะจาก server.js แล้ว', 'success'); } catch (err) { showToast(err.message, 'error'); }
+        });
+
+        document.getElementById('start-all-quiz-btn').addEventListener('click', startQuizRunner);
+        document.getElementById('stop-quiz-btn').addEventListener('click', stopQuizRunner);
+        document.getElementById('home-captcha-action').addEventListener('click', () => switchTab('login'));
+
+        // Result tabs
+        document.querySelectorAll('.result-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.resultTab = btn.getAttribute('data-result-tab');
+            renderRoundSummaryCard();
+          });
+        });
+
+        // Reward toggles (shared across inline subpanel and Rewards tab)
+        const handleRewardToggle = (e) => {
+          const cb = e.target.closest('[data-toggle-reward]');
+          if (!cb) return;
+          const id = cb.getAttribute('data-toggle-reward');
+          const set = new Set(state.rewardsConfig.selected_ids || []);
+          if (cb.checked) set.add(id); else set.delete(id);
+          state.rewardsConfig.selected_ids = Array.from(set);
+          renderHomeStatusCard();
+          renderRewardsTab();
+        };
+        document.getElementById('inline-reward-options').addEventListener('change', handleRewardToggle);
+        document.getElementById('rewards-catalog-grid').addEventListener('change', handleRewardToggle);
+
+        const saveRewards = async () => {
+          state.rewardsConfig.budget_silver = Number(document.getElementById('budget-silver').value) || 0;
+          state.rewardsConfig.budget_gold = Number(document.getElementById('budget-gold').value) || 0;
+          state.rewardsConfig.skip_if_insufficient = document.getElementById('skip-insufficient-checkbox').checked;
+          if (!state.demoMode) {
+            try { await apiRequest('/api/rewards/config', { method: 'POST', body: JSON.stringify(state.rewardsConfig) }); } catch (err) { showToast(err.message, 'error'); return; }
+          }
+          showToast('บันทึกการตั้งค่ารางวัลเรียบร้อยแล้ว', 'success');
+        };
+        document.getElementById('inline-save-rewards-btn').addEventListener('click', saveRewards);
+        document.getElementById('save-rewards-config-btn').addEventListener('click', saveRewards);
+        document.getElementById('rewards-auto-toggle').addEventListener('click', () => {
+          state.rewardsConfig.auto_exchange = !state.rewardsConfig.auto_exchange;
+          renderRewardsTab();
+        });
+        document.getElementById('run-exchange-now-btn').addEventListener('click', () => {
+          const selectedItems = state.rewardsCatalog.filter((r) => state.rewardsConfig.selected_ids.includes(r.reward_id));
+          if (!selectedItems.length) { showToast('กรุณาเลือกของรางวัลอย่างน้อย 1 รายการ', 'warning'); return; }
+          let sB = Number(document.getElementById('budget-silver').value) || 0;
+          let gB = Number(document.getElementById('budget-gold').value) || 0;
+          state.latestExchangeResults = selectedItems.map((r) => {
+            if (r.currency === 'SILVER' && sB >= r.cost) { sB -= r.cost; return { reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'SUCCESS' }; }
+            if (r.currency === 'GOLD' && gB >= r.cost) { gB -= r.cost; return { reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'SUCCESS' }; }
+            return { reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'INSUFFICIENT' };
+          });
+          state.roundSummary.rewardsDelta = summarizeExchangeResults(state.latestExchangeResults).successCount;
+          state.resultTab = 'exchange';
+          switchTab('home');
+          renderAll();
+          showToast(`สรุปผลแลกรางวัลล่าสุด: สำเร็จ ${state.roundSummary.rewardsDelta}/${selectedItems.length}`, 'success');
+        });
+
+        // Login Tab events
+        document.querySelectorAll('.login-mode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.loginMode = btn.getAttribute('data-login-mode');
+            renderLoginTab();
+          });
+        });
+        document.getElementById('toggle-pwd-btn').addEventListener('click', () => {
+          const inp = document.getElementById('login-password');
+          const icon = document.getElementById('toggle-pwd-icon');
+          const isPwd = inp.type === 'password';
+          inp.type = isPwd ? 'text' : 'password';
+          icon.innerHTML = svgIcon(isPwd ? 'eye-off' : 'eye', 'w-full h-full');
+        });
+        document.getElementById('login-batch-textarea').addEventListener('input', renderLoginTab);
+        document.getElementById('login-batch-dedupe').addEventListener('change', renderLoginTab);
+        document.getElementById('login-batch-upload-btn').addEventListener('click', () => document.getElementById('login-batch-file').click());
+        document.getElementById('login-batch-file').addEventListener('change', async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const txt = await f.text();
+          const ta = document.getElementById('login-batch-textarea');
+          ta.value = ta.value.trim() ? `${ta.value.trim()}\n${txt.trim()}` : txt.trim();
+          e.target.value = '';
+          renderLoginTab();
+          showToast(`นำเข้ารายการจาก ${f.name} แล้ว`, 'success');
+        });
+
+        document.getElementById('garena-login-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (state.loginFetching) return;
+          state.loginFetching = true;
+          renderLoginTab();
+
+          if (state.loginMode === 'batch') {
+            const parsed = parseCredentialLines(document.getElementById('login-batch-textarea').value, document.getElementById('login-batch-dedupe').checked);
+            if (!parsed.valid.length) {
+              state.loginFetching = false;
+              renderLoginTab();
+              showToast('กรุณากรอก user:pass อย่างน้อย 1 บรรทัด', 'warning');
+              return;
+            }
+            let ok = 0;
+            for (let i = 0; i < parsed.valid.length; i += 1) {
+              if (await performLogin(parsed.valid[i].username, parsed.valid[i].password, `[${i + 1}/${parsed.valid.length}]`)) ok += 1;
+              renderAccountsStrip();
+            }
+            document.getElementById('login-batch-textarea').value = '';
+            state.loginFetching = false;
+            renderAll();
+            showToast(`เข้าสู่ระบบสำเร็จ ${ok}/${parsed.valid.length} บัญชี`, ok > 0 ? 'success' : 'warning');
+            if (ok > 0) switchTab('home');
+            return;
+          }
+
+          const user = document.getElementById('login-username').value.trim();
+          const pwd = document.getElementById('login-password').value;
+          if (!user || !pwd) {
+            state.loginFetching = false;
+            renderLoginTab();
+            showToast('กรุณากรอกชื่อผู้ใช้และรหัสผ่านให้ครบ', 'warning');
+            return;
+          }
+          const ok = await performLogin(user, pwd);
+          document.getElementById('login-password').value = '';
+          state.loginFetching = false;
+          renderAll();
+          if (ok) {
+            showToast(`เพิ่มบัญชี ${maskUsername(user)} พร้อมใช้งานแล้ว`, 'success');
+            switchTab('home');
+          }
+        });
+
+        document.getElementById('toggle-token-import-btn').addEventListener('click', () => {
+          document.getElementById('token-import-drawer').classList.toggle('hidden');
+        });
+        document.getElementById('direct-token-submit-btn').addEventListener('click', () => {
+          const parsed = parseAccountLines(document.getElementById('direct-token-textarea').value);
+          if (!parsed.length) { showToast('ไม่พบ Token ที่ถูกต้อง', 'warning'); return; }
+          parsed.forEach((p, idx) => {
+            if (state.accounts.length < MAX_ACCOUNTS) {
+              const id = `acc_tok_${Date.now()}_${idx}`;
+              state.accounts.push({ account_id: id, username: p.username, status: 'READY', selected: true, token: p.token, updated_at: Date.now(), last_error: '' });
+              state.activeAccountId = id;
+            }
+          });
+          document.getElementById('direct-token-textarea').value = '';
+          renderAll();
+          switchTab('home');
+          showToast(`เพิ่ม ${parsed.length} บัญชีจาก Token แล้ว`, 'success');
+        });
+
+        document.getElementById('extracted-tokens-list').addEventListener('click', (e) => {
+          const rev = e.target.closest('[data-reveal-tok]');
+          if (rev) {
+            const i = Number(rev.getAttribute('data-reveal-tok'));
+            if (state.extractedTokens[i]) { state.extractedTokens[i].revealed = !state.extractedTokens[i].revealed; renderLoginTab(); }
+            return;
+          }
+          const cp = e.target.closest('[data-copy-tok]');
+          if (cp) {
+            const item = state.extractedTokens[Number(cp.getAttribute('data-copy-tok'))];
+            if (item) copyText(item.token, `คัดลอก Token ของ ${item.username} แล้ว`);
+          }
+        });
+        document.getElementById('copy-all-tokens-btn').addEventListener('click', () => {
+          if (!state.extractedTokens.length) return;
+          copyText(state.extractedTokens.map((x) => `${x.username}|${x.token}`).join('\n'), 'คัดลอก Token ทั้งหมดแล้ว');
+        });
+        document.getElementById('clear-extracted-btn').addEventListener('click', () => {
+          state.extractedTokens = [];
+          renderLoginTab();
+        });
+
+        // History filter
+        document.querySelectorAll('.hist-filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.historyFilter = btn.getAttribute('data-hist-filter');
+            renderHistoryTab();
+          });
+        });
+
+        // Settings
+        document.getElementById('concurrency-range').addEventListener('input', (e) => {
+          state.systemConfig.concurrency = Number(e.target.value);
+          document.getElementById('concurrency-val').textContent = String(state.systemConfig.concurrency);
+        });
+        document.getElementById('save-system-btn').addEventListener('click', async () => {
+          state.systemConfig.start = document.getElementById('tw-start').value;
+          state.systemConfig.end = document.getElementById('tw-end').value;
+          if (!state.demoMode) {
+            try { await apiRequest('/api/config/system', { method: 'POST', body: JSON.stringify(state.systemConfig) }); } catch (err) { showToast(err.message, 'error'); return; }
+          }
+          showToast('บันทึกตั้งค่าระบบเรียบร้อยแล้ว', 'success');
+        });
+        document.getElementById('save-webhooks-btn').addEventListener('click', async () => {
+          state.webhooks = {
+            discord: document.getElementById('wh-discord').value.trim(),
+            tgToken: document.getElementById('wh-tg-token').value.trim(),
+            tgChat: document.getElementById('wh-tg-chat').value.trim(),
+          };
+          if (!state.demoMode) {
+            try { await apiRequest('/api/config/notifications', { method: 'POST', body: JSON.stringify(state.webhooks) }); } catch (err) { showToast(err.message, 'error'); return; }
+          }
+          showToast('บันทึกการแจ้งเตือนเรียบร้อยแล้ว', 'success');
+        });
+
+        // API URL override
+        document.getElementById('api-url-save-btn').addEventListener('click', async () => {
+          const val = document.getElementById('api-url-input').value.trim().replace(/\/+$/, '');
+          try { if (val) localStorage.setItem(API_OVERRIDE_KEY, val); else localStorage.removeItem(API_OVERRIDE_KEY); } catch {}
+          renderSettingsTab();
+          showToast(val ? `บันทึก API URL: ${val}` : 'รีเซ็ตเป็น Same-Origin ("") แล้ว', 'success');
+        });
+        document.getElementById('api-url-reset-btn').addEventListener('click', () => {
+          try { localStorage.removeItem(API_OVERRIDE_KEY); } catch {}
+          document.getElementById('api-url-input').value = '';
+          renderSettingsTab();
+          showToast('รีเซ็ต API URL เป็นค่าเริ่มต้นแล้ว', 'info');
+        });
+        document.getElementById('api-url-test-btn').addEventListener('click', async () => {
+          const val = document.getElementById('api-url-input').value.trim().replace(/\/+$/, '');
+          try {
+            await apiRequest('/api/jobs/status', {}, val);
+            showToast('เชื่อมต่อ server.js สำเร็จ', 'success');
+          } catch (err) {
+            showToast(`ทดสอบไม่ผ่าน: ${err.message}`, 'error');
+          }
+        });
+
+        // Live Log drawer
+        document.getElementById('live-log-toggle').addEventListener('click', () => {
+          state.logOpen = !state.logOpen;
+          savePrefs({ log_open: state.logOpen });
+          renderLogs();
+        });
+        document.getElementById('live-log-copy').addEventListener('click', () => {
+          copyText(state.logs.map((l) => `[${formatClock(l.ts)}] [${l.level}] ${l.message}`).join('\n'), 'คัดลอก Live Log แล้ว');
+        });
+        document.getElementById('live-log-clear').addEventListener('click', () => {
+          state.logs = [];
+          renderLogs();
+        });
+      }
+
+      // ================= BOOT =================
+      async function boot() {
+        hydrateIcons();
+        seedDemoData();
+        bindEvents();
+        switchTab(state.activeTab);
+        renderAll();
+
+        if (!state.demoMode) {
+          try {
+            await loadLiveData();
+            connectSSE();
+            addLog('SUCCESS', 'เชื่อมต่อ server.js สำเร็จ');
+            return;
+          } catch {
+            state.demoMode = true;
+            state.streamMode = 'demo';
+            renderHeader();
+          }
+        }
+        addLog('INFO', 'เริ่มต้นในโหมด Demo — พร้อมทดสอบทั้ง 4 ขั้นตอน');
+      }
+
+      document.addEventListener('DOMContentLoaded', boot);
+    </script>
+  </body>
+</html>

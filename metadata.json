@@ -1,0 +1,6 @@
+{
+  "name": "RoV Academy Automation",
+  "description": "Web Console สำหรับควบคุมและติดตามการทำงานของระบบ RoV Academy Rune Quiz Solver แบบเรียลไทม์",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
