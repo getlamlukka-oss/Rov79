@@ -252,7 +252,7 @@ const state = {
   latestExchangeResults: [],
   rewardsCatalog: [],
   rewardsConfig: {
-    auto_exchange: true,
+    auto_exchange: typeof prefs.auto_exchange === 'boolean' ? prefs.auto_exchange : true,
     skip_if_insufficient: true,
     budget_silver: 2400,
     budget_gold: 500,
@@ -983,10 +983,12 @@ function startQuizRunner() {
   (async () => {
     const jobIds = [];
     const failed = [];
+    const accepted = new Set();
     // One job per account; jobs that share a token run one after another on the server.
     for (const acc of selected) {
       try {
         const r = await liveAct('/api/quiz/answer', { account: acc.account_id, auto_redeem: Boolean(state.rewardsConfig.auto_exchange) });
+        accepted.add(acc.account_id);
         if (r.job_id) jobIds.push(r.job_id);
       } catch (err) {
         if (handleLiveAuthError(err)) return;
@@ -997,6 +999,7 @@ function startQuizRunner() {
     }
     if (jobIds.length) state.liveBatch = jobIds;
     if (failed.length) {
+      deselectAccounts(accepted);
       failed.forEach((f) => addLog('ERROR', `เข้าคิวไม่สำเร็จ ${f}`));
       showToast(`เข้าคิว ${jobIds.length}/${selected.length} บัญชี · ไม่สำเร็จ: ${failed[0]}`, jobIds.length ? 'warning' : 'error');
     } else {
@@ -1384,6 +1387,13 @@ async function liveAct(path, body) {
   }
 }
 
+// After a partial failure only the accounts that did not go in stay selected, so a retry cannot repeat the rest.
+function deselectAccounts(ids) {
+  state.accounts.forEach((a) => { if (ids.has(a.account_id)) a.selected = false; });
+  renderAccountsStrip();
+  renderHomeStatusCard();
+}
+
 async function setDemoMode(enabled) {
   const gen = ++modeGen;
   state.demoMode = Boolean(enabled);
@@ -1436,13 +1446,14 @@ function importTokensLive() {
         try {
           const r = await liveAct('/api/jobs/import', { jwt_token: token });
           jobIds.push(...(r.job_ids || []));
+          // Clear only what went in: a failed line stays for another try.
+          ta.value = ta.value.split(/\r?\n/).filter((line) => !parseAccountLines(line).some((p) => p.token === token)).join('\n');
         } catch (err) {
           if (handleLiveAuthError(err)) return;
           failed.push(err.message);
           if (err.httpStatus === 429 || err.httpStatus === 503) break;
         }
       }
-      // Clear only what went in: a failed line stays for another try.
       if (!failed.length) ta.value = '';
       if (jobIds.length) state.liveBatch = jobIds;
       failed.forEach((m) => addLog('ERROR', `นำเข้า token ไม่สำเร็จ: ${m}`));
@@ -1468,10 +1479,12 @@ function redeemSelectedLive() {
     btn.disabled = true;
     const jobIds = [];
     const failed = [];
+    const accepted = new Set();
     try {
       for (const acc of accounts) {
         try {
           const r = await liveAct('/api/rewards/redeem', { account: acc.account_id, items });
+          accepted.add(acc.account_id);
           if (r.job_id) jobIds.push(r.job_id);
         } catch (err) {
           if (handleLiveAuthError(err)) return;
@@ -1480,6 +1493,7 @@ function redeemSelectedLive() {
         }
       }
       if (jobIds.length) state.liveBatch = jobIds;
+      if (failed.length) deselectAccounts(accepted);
       failed.forEach((f) => addLog('ERROR', `แลกรางวัลไม่สำเร็จ ${f}`));
       state.resultTab = 'exchange';
       showToast(failed.length ? `ส่งแลก ${jobIds.length}/${accounts.length} บัญชี · ไม่สำเร็จ: ${failed[0]}` : `ส่งคำขอแลก ${jobIds.length} บัญชีเข้าคิวแล้ว`, failed.length ? 'warning' : 'success');
@@ -1633,6 +1647,7 @@ function bindEvents() {
   document.getElementById('save-rewards-config-btn').addEventListener('click', saveRewards);
   document.getElementById('rewards-auto-toggle').addEventListener('click', () => {
     state.rewardsConfig.auto_exchange = !state.rewardsConfig.auto_exchange;
+    savePrefs({ auto_exchange: state.rewardsConfig.auto_exchange });
     renderRewardsTab();
   });
   document.getElementById('run-exchange-now-btn').addEventListener('click', () => {
