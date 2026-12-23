@@ -280,6 +280,7 @@ let pollTimer = null;
 // The server may be down only for a while (a phone killed the app that runs it, a restart): keep
 // trying, and try at once when the page is shown again, so the console recovers without a reload.
 const RECONNECT_MS = 5000;
+const DETAILS_RETRY_MS = 30000;
 let reconnectTimer = null;
 let pollInFlight = false;
 let quizTimer = null;
@@ -1108,6 +1109,7 @@ function formatRewardCost(cost) {
 let liveBalanceAt = 0;
 let lastExchangeLines = [];
 let liveDataSig = '';
+let detailsRetryAt = 0; // 0 = the last rewards/quiz read went through
 function setLiveBalance(account, points, at) {
   if (!points || account !== state.activeAccountId || at < liveBalanceAt) return;
   liveBalanceAt = at;
@@ -1123,6 +1125,7 @@ function setActiveAccount(id) {
   if (state.demoMode) return;
   state.rewardsCatalog = [];
   liveBalanceAt = 0;
+  detailsRetryAt = 0;
   Object.assign(state.roundSummary, { totalSilver: 0, totalGold: 0, answeredToday: 0, answeredTotal: 0 });
 }
 
@@ -1228,21 +1231,25 @@ function applyLiveJobs(jobs, latestAccount) {
     state.quiz.headline = state.accounts.length ? 'พร้อมเริ่ม — เลือกบัญชีแล้วกดตอบคำถาม' : 'ยังไม่มีบัญชีบน server — นำเข้า Token ที่แท็บเข้าสู่ระบบ';
   }
 
-  // Latest finished job: what the round got. The server does not report the balance before
+  // What the round got, over every finished job in it. The server does not report the balance before
   // the quiz, so the silver/gold earned stay unknown (null).
   const last = done.slice().sort((a, b) => Date.parse(b.finishedAt || 0) - Date.parse(a.finishedAt || 0))[0];
   if (last) {
-    const r = last.result || {};
-    const lines = Array.isArray(r.redeemed) ? r.redeemed : [];
+    const manyAccounts = new Set(done.map((j) => j.account)).size > 1;
+    const lines = done.flatMap((j) => {
+      const got = (j.result || {}).redeemed;
+      if (!Array.isArray(got)) return [];
+      return manyAccounts ? got.map((l) => ({ ...l, name: `${l.name || l.reward_id} · ${maskUsername(liveAccountName(j.account))}` })) : got;
+    });
     state.roundSummary.timestamp = formatShortThaiTime(Date.parse(last.finishedAt) || Date.now());
     state.roundSummary.answeredDelta = done.reduce((n, j) => n + Number((j.result || {}).answered || 0), 0);
     state.roundSummary.silverDelta = null;
     state.roundSummary.goldDelta = null;
     state.roundSummary.rewardsDelta = done.reduce((n, j) => n + ((j.result || {}).redeemed || []).reduce((m, l) => m + Number(l.redeemed || 0), 0), 0);
-    setLiveBalance(last.account, r.points, Date.parse(last.finishedAt) || 0);
+    done.forEach((j) => setLiveBalance(j.account, (j.result || {}).points, Date.parse(j.finishedAt) || 0));
     lastExchangeLines = lines;
     state.latestExchangeResults = exchangeLinesToResults(lines);
-    if (last.status === 'failed' && last.error) state.quiz.headline = `ล้มเหลว: ${last.error}`;
+    if (watched.length === 1 && last.status === 'failed' && last.error) state.quiz.headline = `ล้มเหลว: ${last.error}`;
   }
 }
 
@@ -1250,11 +1257,13 @@ function applyLiveJobs(jobs, latestAccount) {
 // when a job ends or the active account changes, not on every poll.
 async function loadLiveAccountDetails(gen = modeGen) {
   const account = state.activeAccountId;
-  if (!account) { state.rewardsCatalog = []; return; }
+  if (!account) { state.rewardsCatalog = []; detailsRetryAt = 0; return; }
   const q = `?account=${encodeURIComponent(account)}`;
   const askedAt = Date.now();
   const [rw, qz] = await Promise.allSettled([apiRequest(`/api/rewards${q}`), apiRequest(`/api/quiz${q}`)]);
   if (gen !== modeGen || account !== state.activeAccountId) return;
+  const firstFailure = !detailsRetryAt;
+  detailsRetryAt = rw.status === 'fulfilled' && qz.status === 'fulfilled' ? 0 : Date.now() + DETAILS_RETRY_MS;
   if (rw.status === 'fulfilled') {
     state.rewardsCatalog = (rw.value.rewards || []).map((r) => ({
       reward_id: r.id,
@@ -1266,7 +1275,7 @@ async function loadLiveAccountDetails(gen = modeGen) {
     setLiveBalance(account, rw.value.points, askedAt);
     const ids = new Set(state.rewardsCatalog.map((r) => r.reward_id));
     state.rewardsConfig.selected_ids = (state.rewardsConfig.selected_ids || []).filter((id) => ids.has(id));
-  } else {
+  } else if (firstFailure) {
     addLog('WARN', `อ่านของรางวัลของ ${maskUsername(liveAccountName(account))} ไม่ได้: ${rw.reason.message}`);
   }
   if (qz.status === 'fulfilled') {
@@ -1307,7 +1316,8 @@ async function refreshLive(gen = modeGen, { details = false } = {}) {
   if (gen !== modeGen || state.demoMode) return;
   // Nothing new: leave the DOM alone, so a click or an edit in progress is not cut off.
   const dataSig = JSON.stringify([jobsRes, histRes, authRes, state.liveBatch]);
-  if (!details && dataSig === liveDataSig) {
+  const retryDetails = detailsRetryAt > 0 && Date.now() >= detailsRetryAt;
+  if (!details && !retryDetails && dataSig === liveDataSig) {
     if (state.streamMode !== 'polling') { state.streamMode = 'polling'; renderHeader(); }
     return;
   }
@@ -1318,7 +1328,7 @@ async function refreshLive(gen = modeGen, { details = false } = {}) {
   state.history = (Array.isArray(histRes.history) ? histRes.history : []).slice(0, MAX_HISTORY).map(historyEntryToRow);
   const sig = `${jobs.filter((j) => j.finishedAt).length}:${(jobs[0] || {}).id}:${(jobs[0] || {}).status}`;
   if (prevActive !== state.activeAccountId) liveBalanceAt = 0;
-  if (details || sig !== liveJobsSig || prevActive !== state.activeAccountId) {
+  if (details || retryDetails || sig !== liveJobsSig || prevActive !== state.activeAccountId) {
     liveJobsSig = sig;
     await loadLiveAccountDetails(gen);
     if (gen !== modeGen) return;
@@ -1408,6 +1418,7 @@ function clearToLiveState() {
   state.liveBatch = [];
   liveJobsSig = '';
   liveDataSig = '';
+  detailsRetryAt = 0;
   liveBalanceAt = 0;
   lastExchangeLines = [];
   state.captchaAlert = { required: false, message: '' };
@@ -1714,10 +1725,11 @@ function bindEvents() {
   document.getElementById('inline-reward-options').addEventListener('change', handleRewardToggle);
   document.getElementById('rewards-catalog-grid').addEventListener('change', handleRewardToggle);
 
+  // Kept as typed: any render writes these fields back from state.
+  document.getElementById('budget-silver').addEventListener('input', (e) => { state.rewardsConfig.budget_silver = Number(e.target.value) || 0; });
+  document.getElementById('budget-gold').addEventListener('input', (e) => { state.rewardsConfig.budget_gold = Number(e.target.value) || 0; });
+  document.getElementById('skip-insufficient-checkbox').addEventListener('change', (e) => { state.rewardsConfig.skip_if_insufficient = e.target.checked; });
   const saveRewards = async () => {
-    state.rewardsConfig.budget_silver = Number(document.getElementById('budget-silver').value) || 0;
-    state.rewardsConfig.budget_gold = Number(document.getElementById('budget-gold').value) || 0;
-    state.rewardsConfig.skip_if_insufficient = document.getElementById('skip-insufficient-checkbox').checked;
     if (!state.demoMode) {
       // No config endpoint on the server: the switch and the picks apply to this page's next start/redeem.
       showToast('บันทึกในหน้านี้แล้ว — แผนแลกอัตโนมัติจริงอยู่ที่ json/config.json ของ server (สวิตช์นี้แค่เปิด/ปิดแผนนั้นตอนกดเริ่ม)', 'info');
@@ -1934,9 +1946,9 @@ function bindEvents() {
     state.systemConfig.concurrency = Number(e.target.value);
     document.getElementById('concurrency-val').textContent = String(state.systemConfig.concurrency);
   });
+  document.getElementById('tw-start').addEventListener('input', (e) => { state.systemConfig.start = e.target.value; });
+  document.getElementById('tw-end').addEventListener('input', (e) => { state.systemConfig.end = e.target.value; });
   document.getElementById('save-system-btn').addEventListener('click', async () => {
-    state.systemConfig.start = document.getElementById('tw-start').value;
-    state.systemConfig.end = document.getElementById('tw-end').value;
     if (!state.demoMode) { showToast('โหมด LIVE: ตั้งค่าระบบอยู่ที่ json/config.json ของ server — หน้านี้ไม่ได้ส่งอะไรไป', 'warning'); return; }
     showToast('บันทึกตั้งค่าระบบเรียบร้อยแล้ว', 'success');
   });
