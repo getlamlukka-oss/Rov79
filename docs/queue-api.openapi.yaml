@@ -1,0 +1,638 @@
+openapi: 3.1.0
+info:
+  title: Queue Console API (client-observed contract)
+  version: 0.1.0
+  summary: สัญญา API ที่ console เรียก ในโหมด LIVE
+  description: |
+    เอกสารนี้อธิบาย **สัญญาฝั่ง client** ที่ console (index.html + console/app.js)
+    เรียกในโหมด LIVE ถอดจากโค้ดที่มีในที่เก็บนี้ ไม่ใช่จากโค้ดฝั่ง server
+
+    ข้อควรระวัง (อ่านก่อนใช้):
+    - นี่คือ "สิ่งที่ console คาดหวัง" ไม่ใช่ "สิ่งที่ server รับประกัน" ต้องเทียบกับ
+      โค้ด server อีกชั้นก่อนถือเป็นสัญญาจริง
+    - console เรียกแบบ same-origin: ตัวหน้าเว็บกับ /api ต้องอยู่ origin เดียวกัน
+    - โหมด DEMO ไม่เรียก API ใด ๆ (ข้อมูลปลอมอยู่ในเบราว์เซอร์) spec นี้ครอบคลุม
+      เฉพาะโหมด LIVE
+    - ความต่างจาก checklist ข้อ 5.6 ของ API-specs-playbook.md อยู่ท้ายไฟล์ (x-review-gaps)
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: https://console.example.com
+    description: โหมด same-origin — หน้าเว็บและ /api อยู่โฮสต์เดียวกัน
+security:
+  - cookieAuth: []
+  - bearerAuth: []
+tags:
+  - name: session
+    description: เซสชันบัญชีเว็บ (ล็อกอิน/สถานะ)
+  - name: jobs
+    description: งานในคิว (นำเข้า token, ดูสถานะ)
+  - name: quiz
+    description: แบบทดสอบ
+  - name: rewards
+    description: ของรางวัลและการแลก
+  - name: history
+    description: ประวัติ
+paths:
+  /api/account/login:
+    post:
+      tags: [session]
+      operationId: accountLogin
+      summary: ล็อกอินบัญชีเว็บ (ตั้ง session cookie)
+      description: สำเร็จแล้ว server ตั้ง session cookie — request ถัด ๆ ไปใช้ cookie นั้น
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: ล็อกอินสำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/account/logout:
+    post:
+      tags: [session]
+      operationId: accountLogout
+      summary: ออกจากระบบ (ล้าง session)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: ออกจากระบบแล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/account/me:
+    get:
+      tags: [session]
+      operationId: getMe
+      summary: ดูบัญชีเว็บที่ล็อกอินอยู่
+      description: console ใช้ตรวจว่ายังล็อกอินอยู่ไหม (user = null คือยังไม่ล็อกอิน)
+      responses:
+        '200':
+          description: สถานะบัญชีปัจจุบัน
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/auth/status:
+    get:
+      tags: [session]
+      operationId: getAuthStatus
+      summary: สถานะ token ล่าสุดที่นำเข้า
+      responses:
+        '200':
+          description: มี/ไม่มี token และบัญชีที่ผูกอยู่
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: object
+                    properties:
+                      present:
+                        type: boolean
+                      account:
+                        type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/jobs:
+    get:
+      tags: [jobs]
+      operationId: listJobs
+      summary: รายการงานทั้งหมดของบัญชีเว็บนี้
+      description: >
+        console polling เส้นนี้ทุก ~2.5 วินาที ปัจจุบันส่งทุกงานกลับมาโดยไม่มี
+        pagination (ดู x-review-gaps)
+      responses:
+        '200':
+          description: รายการงาน
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs]
+                properties:
+                  jobs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/jobs/import:
+    post:
+      tags: [jobs]
+      operationId: importJob
+      summary: นำเข้า access_token แล้วเข้าคิวงานให้บัญชีนั้น
+      description: >
+        รับ access_token (ไม่รับรหัสผ่าน Garena) server สร้างบัญชีจาก token และเข้าคิวงาน
+        ต้องส่ง Idempotency-Key เพื่อให้ส่งซ้ำได้โดยไม่สร้างงานซ้ำ
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [jwt_token]
+              properties:
+                jwt_token:
+                  type: string
+                  description: access_token ของบัญชีปลายทาง (ไม่ใช่รหัสผ่าน)
+                  minLength: 1
+                  maxLength: 4096
+      responses:
+        '201':
+          description: เข้าคิวแล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_ids]
+                properties:
+                  job_ids:
+                    type: array
+                    items:
+                      type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/quiz:
+    get:
+      tags: [quiz]
+      operationId: listQuiz
+      summary: รายการแบบทดสอบของบัญชีที่ระบุ
+      parameters:
+        - $ref: '#/components/parameters/AccountQuery'
+      responses:
+        '200':
+          description: รายการแบบทดสอบ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quizzes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        answered:
+                          type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/quiz/answer:
+    post:
+      tags: [quiz]
+      operationId: answerQuiz
+      summary: เข้าคิวงาน "ตอบคำถาม" ให้บัญชีที่ระบุ
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [account]
+              properties:
+                account:
+                  $ref: '#/components/schemas/AccountId'
+                auto_redeem:
+                  type: boolean
+                  description: แลกรางวัลให้อัตโนมัติหลังตอบเสร็จ
+      responses:
+        '201':
+          description: เข้าคิวแล้ว
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/rewards:
+    get:
+      tags: [rewards]
+      operationId: listRewards
+      summary: ของรางวัลและแต้มของบัญชีที่ระบุ
+      parameters:
+        - $ref: '#/components/parameters/AccountQuery'
+      responses:
+        '200':
+          description: รายการของรางวัล + แต้มคงเหลือ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  points:
+                    $ref: '#/components/schemas/Points'
+                  rewards:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Reward'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/rewards/redeem:
+    post:
+      tags: [rewards]
+      operationId: redeemRewards
+      summary: เข้าคิวงาน "แลกรางวัล" ให้บัญชีที่ระบุ (ใช้แต้มจริง)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [account, items]
+              properties:
+                account:
+                  $ref: '#/components/schemas/AccountId'
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [reward_id, quantity]
+                    properties:
+                      reward_id:
+                        type: string
+                      quantity:
+                        type: integer
+                        minimum: 1
+                        maximum: 99
+      responses:
+        '201':
+          description: เข้าคิวแล้ว
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/history:
+    get:
+      tags: [history]
+      operationId: listHistory
+      summary: ประวัติการทำงานของบัญชีเว็บนี้
+      description: ปัจจุบันส่งทั้งหมดโดยไม่มี pagination (ดู x-review-gaps)
+      responses:
+        '200':
+          description: รายการประวัติ
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [history]
+                properties:
+                  history:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/HistoryEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session
+      description: >
+        session cookie ที่ตั้งโดย POST /api/account/login
+        (ชื่อ cookie จริงให้ยืนยันกับโค้ด server)
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: >
+        โหมดใช้งานคนเดียว (เช่น Termux) reverse proxy แนบ Bearer token
+        ของบัญชี backend ให้ทุก request แทน session cookie
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: ค่าสุ่มไม่ซ้ำต่อ 1 ความตั้งใจ (console ใช้ hex 16 ไบต์)
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 64
+      example: 9f1c2b7e40d543e8bc936894a57f9324
+    AccountQuery:
+      name: account
+      in: query
+      required: true
+      description: บัญชีปลายทาง (ต้องเป็นของบัญชีเว็บผู้เรียก — ดู x-review-gaps)
+      schema:
+        $ref: '#/components/schemas/AccountId'
+  schemas:
+    AccountId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: id บัญชีปลายทางบน server (ตั้งชื่อจาก hash ของ token)
+      examples: [jwt-ab12cd34]
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+          writeOnly: true
+    MeResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [username]
+              properties:
+                username:
+                  type: string
+                role:
+                  type: string
+                  enum: [user, admin]
+    Points:
+      type: object
+      properties:
+        silver:
+          type: integer
+          minimum: 0
+        gold:
+          type: integer
+          minimum: 0
+    Reward:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          examples: [rw_skin_ticket]
+        name:
+          type: string
+          examples: [บัตรสกิน]
+        cost:
+          $ref: '#/components/schemas/Points'
+        quota:
+          type: [integer, 'null']
+          description: null = ไม่จำกัด
+        redeemed:
+          type: integer
+          minimum: 0
+    Job:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        account:
+          $ref: '#/components/schemas/AccountId'
+        type:
+          type: string
+          enum: [daily_quiz, answer, redeem]
+        status:
+          type: string
+          enum: [queued, running, completed, partial, failed]
+        step:
+          type: string
+          enum: [queued, auth_callback, user, quiz, answer, rewards, redeem, done]
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: [string, 'null']
+          format: date-time
+        error:
+          type: [string, 'null']
+        result:
+          $ref: '#/components/schemas/JobResult'
+    JobResult:
+      type: object
+      properties:
+        user:
+          type: string
+          description: ชื่อผู้ใช้ปลายทางที่ server อ่านได้หลัง login
+        answered:
+          type: integer
+          minimum: 0
+        correct:
+          type: integer
+          minimum: 0
+        points:
+          $ref: '#/components/schemas/Points'
+        redeemed:
+          type: array
+          items:
+            $ref: '#/components/schemas/RedeemLine'
+    RedeemLine:
+      type: object
+      required: [reward_id, requested, redeemed]
+      properties:
+        reward_id:
+          type: string
+        name:
+          type: string
+        requested:
+          type: integer
+          minimum: 0
+        redeemed:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          description: เหตุผลเมื่อแลกไม่ครบ เช่น quota_exceeded, insufficient
+    JobCreated:
+      type: object
+      required: [job_id]
+      properties:
+        job_id:
+          type: string
+    HistoryEntry:
+      type: object
+      required: [at]
+      properties:
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+          enum: [import]
+          description: มีเมื่อเป็นรายการนำเข้า token
+        type:
+          type: string
+          enum: [daily_quiz, answer, redeem]
+        account:
+          $ref: '#/components/schemas/AccountId'
+        status:
+          type: string
+          enum: [completed, partial, failed]
+        answered:
+          type: integer
+          minimum: 0
+        correct:
+          type: integer
+          minimum: 0
+        points:
+          $ref: '#/components/schemas/Points'
+        redeemed:
+          type: array
+          items:
+            $ref: '#/components/schemas/RedeemLine'
+        count:
+          type: integer
+          minimum: 0
+        token:
+          type: string
+          description: ป้ายชื่อ token (ปิดบางส่วน) — ห้ามเป็น token เต็ม
+        error:
+          type: string
+    Error:
+      type: object
+      description: >
+        รูป error ที่ server ส่งจริงตอนนี้ (console อ่าน error/message/status)
+        ยังไม่ใช่ RFC 9457 problem+json — ดู x-review-gaps
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        status:
+          type: string
+  responses:
+    BadRequest:
+      description: request ผิดรูปแบบ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: ไม่มี/หมดอายุ session — console จะพากลับไปล็อกอิน
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: ไม่พบ (หรือบัญชีไม่ใช่ของผู้เรียก)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: ขัดกับสถานะปัจจุบัน หรือ Idempotency-Key เดิมกำลังประมวลผล
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnprocessableContent:
+      description: ค่าผิดกฎ หรือ Idempotency-Key เดิมแต่ body ต่าง
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: เกิน rate limit — console หยุดเข้าคิวส่วนที่เหลือ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: คิวเต็ม / ปิดชั่วคราว — console หยุดเข้าคิวส่วนที่เหลือ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+x-review-gaps:
+  note: >
+    ช่องว่างเทียบ checklist ข้อ 5.6 ของ API-specs-playbook.md ที่พบจากฝั่ง client
+    (ยืนยันกับโค้ด server ก่อนแก้)
+  items:
+    - id: R-ERR
+      gap: error เป็น {error|message} ไม่ใช่ application/problem+json (RFC 9457)
+      playbook: ข้อ C
+    - id: R-PAGE
+      gap: GET /api/jobs และ /api/history ส่งทั้งหมด ไม่มี limit/cursor
+      playbook: ข้อ B, API4:2023
+    - id: R-BOLA
+      gap: account มาจาก query/body — server ต้องตรวจว่าเป็นของผู้เรียก มิฉะนั้นดูบัญชีคนอื่นได้
+      playbook: ข้อ D, API1:2023
+    - id: R-IDEM
+      gap: ต้องระบุอายุ Idempotency-Key และพฤติกรรมเมื่อ body ต่าง (422) ให้ชัด
+      playbook: ข้อ E
+    - id: R-DEL
+      gap: ไม่มี endpoint ลบบัญชี/token — console ทำได้แค่ซ่อน
+      playbook: ข้อ B
