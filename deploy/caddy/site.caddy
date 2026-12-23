@@ -1,0 +1,36 @@
+# The site itself, shared by deploy/Caddyfile (server) and deploy/termux/Caddyfile (phone).
+# Imported inside a site block; it reads ROV79_DIST and QUEUE_BACKEND (default 127.0.0.1:8080).
+
+# Every response, /api included.
+header {
+	# The page builds markup with innerHTML from server data; this keeps any slip from
+	# running script or sending data elsewhere. Everything is self-hosted.
+	Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+	Strict-Transport-Security "max-age=31536000"
+	X-Content-Type-Options "nosniff"
+	Referrer-Policy "no-referrer"
+	Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+	Cross-Origin-Opener-Policy "same-origin"
+	Cross-Origin-Resource-Policy "same-origin"
+	-Server
+}
+
+# Only /api reaches the backend; its own page at / stays unreachable from outside.
+handle /api/* {
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy {$QUEUE_BACKEND:127.0.0.1:8080}
+}
+
+# The console: dist/ only, no fallback to index.html (a missing asset is a 404, not HTML).
+handle {
+	root * {$ROV79_DIST}
+	encode zstd gzip
+	# Hashed file names under /assets: safe to cache for good. index.html: always revalidate.
+	@hashed path /assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@page not path /assets/*
+	header @page Cache-Control "no-cache"
+	file_server
+}

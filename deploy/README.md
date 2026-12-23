@@ -13,9 +13,12 @@ browser ──443──▶ Caddy ──┬─ /srv/rov79/dist          built con
 loopback, by design, so the points, quotas and rewards the console shows are mock data. This setup
 deploys that sandbox; it does not reach the real service.
 
+This is the server setup. For one person on an Android phone, with no website login, see
+[`termux/README.md`](termux/README.md).
+
 | File | Installed as |
 |---|---|
-| `Caddyfile` | imported from `/etc/caddy/Caddyfile` |
+| `Caddyfile` | imported from `/etc/caddy/Caddyfile` (it imports `caddy/site.caddy`, so keep the checkout in place) |
 | `systemd/caddy-rov79.conf` | `/etc/systemd/system/caddy.service.d/rov79.conf` |
 | `systemd/rov79-queue.service` | `/etc/systemd/system/rov79-queue.service` |
 | `systemd/rov79-queue-mock.service` | `/etc/systemd/system/rov79-queue-mock.service` |

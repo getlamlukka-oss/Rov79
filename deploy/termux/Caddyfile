@@ -1,0 +1,16 @@
+# One person on an Android phone (Termux), no website login. start.sh runs it with QUEUE_TOKEN (an
+# API token of the one backend account it uses) and ROV79_DIST.
+#
+# Caddy puts that token on every request, so anything that reaches it acts as that account. It
+# therefore listens on 127.0.0.1 only. Its admin API is off as well: on a phone, any other app could
+# reach it on localhost and change the config, for example to listen on Wi-Fi.
+{
+	default_bind 127.0.0.1
+	admin off
+}
+
+http://127.0.0.1:8443 {
+	# Replaces any Authorization header the client sent. Unset, the backend refuses every request.
+	request_header Authorization "Bearer {$QUEUE_TOKEN}"
+	import ../caddy/site.caddy
+}
