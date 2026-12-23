@@ -28,7 +28,9 @@ Then clone the queue backend into `~/rov79-queue`.
 
 In Android's settings, let Termux run in the background and turn off battery optimisation for it.
 Lock its card in the recent-apps screen too. Otherwise Android stops it once you switch to the
-browser, and the console shows `Failed to fetch`.
+browser, and the console shows `ไม่สามารถเชื่อมต่อ API`. Android 12 and later can also stop
+programs that Termux started while Termux is in the background. If your phone has Developer
+options › Disable child process restrictions, turn it on.
 
 ## Start
 
@@ -38,7 +40,11 @@ bash ~/rov79/deploy/termux/start.sh
 
 It should print `Ready`. Open `http://127.0.0.1:8443`, and turn off the Demo switch once; the
 browser remembers it. Run the script again after a reboot, or whenever the console shows
-`Failed to fetch`. Logs are in `~/logs`.
+`ไม่สามารถเชื่อมต่อ API`. An open console retries every 5 seconds, and at once when you switch
+back to it, so it reconnects without a reload. Logs are in `~/logs`.
+
+To see whether Android stopped it, run this after coming back from the browser:
+`pgrep -l 'node|caddy'`. It should list two `node` and one `caddy`.
 
 Stop: `pkill -f mock-upstream.js; pkill -f 'node server.js'; pkill caddy; termux-wake-unlock`.
 

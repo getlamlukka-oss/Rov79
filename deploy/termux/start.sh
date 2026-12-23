@@ -17,7 +17,14 @@ LOGS=${LOGS:-$HOME/logs}
 [ -f "$QUEUE/server.js" ] || { echo "No backend in $QUEUE"; exit 1; }
 
 command -v termux-wake-lock > /dev/null && termux-wake-lock
-pkill -f mock-upstream.js; pkill -f 'node server.js'; pkill -x caddy; sleep 1
+pkill -f mock-upstream.js; pkill -f 'node server.js'; pkill -x caddy
+# Wait for the old processes to exit: on SIGTERM the server gives running jobs up to 8 seconds.
+# A new server started meanwhile would fail, and the old one would answer the check below.
+for _ in $(seq 24); do
+  pgrep -f 'node server.js|mock-upstream.js' > /dev/null || pgrep -x caddy > /dev/null || break
+  sleep 0.5
+done
+pkill -9 -f 'node server.js|mock-upstream.js'; pkill -9 -x caddy
 mkdir -p "$LOGS"
 cd "$QUEUE" || exit 1
 
