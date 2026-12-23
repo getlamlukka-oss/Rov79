@@ -277,6 +277,10 @@ const state = {
 };
 
 let pollTimer = null;
+// The server may be down only for a while (a phone killed the app that runs it, a restart): keep
+// trying, and try at once when the page is shown again, so the console recovers without a reload.
+const RECONNECT_MS = 5000;
+let reconnectTimer = null;
 let pollInFlight = false;
 let quizTimer = null;
 let confirmCb = null;
@@ -1310,7 +1314,29 @@ function renderLive() {
 function stopRealtime() {
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   pollInFlight = false;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
 }
+
+function scheduleReconnect(gen) {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(() => reconnectLive(gen), RECONNECT_MS);
+}
+async function reconnectLive(gen) {
+  reconnectTimer = null;
+  if (gen !== modeGen || state.demoMode || state.streamMode !== 'offline') return;
+  try {
+    await connectLive(gen);
+    if (gen !== modeGen) return;
+    addLog(state.siteUser ? 'SUCCESS' : 'INFO', state.siteUser ? `เชื่อมต่อ server สำเร็จ (${state.siteUser.username})` : 'เชื่อมต่อ server แล้ว — รอล็อกอินบัญชีเว็บไซต์');
+    showToast('เชื่อมต่อ server แล้ว', 'success');
+  } catch {
+    if (gen === modeGen) scheduleReconnect(gen);
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && reconnectTimer) { clearTimeout(reconnectTimer); reconnectLive(modeGen); }
+});
 
 function startPolling() {
   stopRealtime();
@@ -1408,7 +1434,8 @@ async function setDemoMode(enabled) {
     if (gen !== modeGen) return;
     state.streamMode = 'offline';
     renderAll();
-    showToast(`เชื่อมต่อ server ไม่สำเร็จ: ${err.message}`, 'error');
+    showToast(`เชื่อมต่อ server ไม่สำเร็จ: ${err.message} — จะลองใหม่เอง`, 'error');
+    scheduleReconnect(gen);
   }
 }
 
@@ -1902,7 +1929,8 @@ async function boot() {
       // Stay in live mode and say so: switching to demo quietly would show made-up numbers as real.
       state.streamMode = 'offline';
       renderAll();
-      addLog('ERROR', `เชื่อมต่อ server ไม่สำเร็จ: ${err.message} — ยังอยู่ในโหมด LIVE กดสลับเป็น Demo ได้ที่มุมขวาบน`);
+      addLog('ERROR', `เชื่อมต่อ server ไม่สำเร็จ: ${err.message} — ยังอยู่ในโหมด LIVE และจะลองใหม่ทุก ${RECONNECT_MS / 1000} วินาที กดสลับเป็น Demo ได้ที่มุมขวาบน`);
+      scheduleReconnect(gen);
       return;
     }
   }
