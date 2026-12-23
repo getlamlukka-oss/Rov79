@@ -285,7 +285,7 @@ let pollInFlight = false;
 let quizTimer = null;
 let confirmCb = null;
 let jobStartInFlight = false;
-// Bumped on every demo/live switch; an async step that finds it changed drops its result.
+// Bumped on every demo/live switch and session end; an async step that finds it changed drops its result.
 let modeGen = 0;
 const MAX_HISTORY = 200;
 const MAX_EXTRACTED_TOKENS = 50;
@@ -983,6 +983,7 @@ function startQuizRunner() {
   // A second click while the first requests are in flight would queue every account twice.
   if (jobStartInFlight) return;
   jobStartInFlight = true;
+  const gen = modeGen;
   document.getElementById('start-all-quiz-btn').disabled = true;
   (async () => {
     const jobIds = [];
@@ -994,8 +995,9 @@ function startQuizRunner() {
         const r = await liveAct('/api/quiz/answer', { account: acc.account_id, auto_redeem: Boolean(state.rewardsConfig.auto_exchange) });
         accepted.add(acc.account_id);
         if (r.job_id) jobIds.push(r.job_id);
+        if (gen !== modeGen) { logSendingStopped(accepted.size, selected.length); return; }
       } catch (err) {
-        if (handleLiveAuthError(err)) return;
+        if (handleLiveAuthError(err, gen)) { logSendingStopped(accepted.size, selected.length); return; }
         failed.push(`${maskUsername(acc.username)}: ${err.message}`);
         // A full queue refuses the rest too.
         if (err.httpStatus === 429 || err.httpStatus === 503) break;
@@ -1009,7 +1011,7 @@ function startQuizRunner() {
     } else {
       showToast(`เข้าคิว ${jobIds.length} บัญชีแล้ว`, 'success');
     }
-    try { await refreshLive(); } catch (err) { handleLiveAuthError(err); }
+    try { await refreshLive(gen); } catch (err) { handleLiveAuthError(err, gen); }
   })().finally(() => {
     jobStartInFlight = false;
     renderAll();
@@ -1270,13 +1272,20 @@ async function loadLiveAccountDetails(gen = modeGen) {
   }
 }
 
-function handleLiveAuthError(err) {
+function endLiveSession() {
+  modeGen += 1;
+  stopRealtime();
+  state.siteUser = null;
+  state.streamMode = 'signin';
+  clearToLiveState();
+  renderAll();
+}
+
+// True when the caller has nothing left to do: the session ended, or the request belongs to an old one.
+function handleLiveAuthError(err, gen) {
+  if (gen !== modeGen) return true;
   if (err && err.httpStatus === 401) {
-    stopRealtime();
-    state.siteUser = null;
-    state.streamMode = 'signin';
-    clearToLiveState();
-    renderAll();
+    endLiveSession();
     showToast('เซสชันเว็บไซต์หมดอายุ — ล็อกอินใหม่ที่แท็บเข้าสู่ระบบ', 'warning');
     return true;
   }
@@ -1325,9 +1334,14 @@ function renderLive() {
   renderHistoryTab();
 }
 
+function logSendingStopped(sent, total) {
+  addLog('WARN', `หยุดส่งกลางคันเพราะสลับโหมดหรือออกจากระบบ — ส่งไปแล้ว ${sent}/${total}`);
+}
+
 function reloadActiveAccount() {
+  const gen = modeGen;
   renderLive();
-  refreshLive(modeGen, { details: true }).catch((err) => { if (!handleLiveAuthError(err)) showToast(err.message, 'error'); });
+  refreshLive(gen, { details: true }).catch((err) => { if (!handleLiveAuthError(err, gen)) showToast(err.message, 'error'); });
 }
 
 function stopRealtime() {
@@ -1369,7 +1383,7 @@ function startPolling() {
     try {
       await refreshLive(gen);
     } catch (err) {
-      if (gen === modeGen && !handleLiveAuthError(err)) { state.streamMode = 'offline'; renderHeader(); }
+      if (!handleLiveAuthError(err, gen)) { state.streamMode = 'offline'; renderHeader(); }
     } finally {
       pollInFlight = false;
     }
@@ -1480,19 +1494,24 @@ function importTokensLive() {
   const tokens = Array.from(new Set(parseAccountLines(ta.value).map((p) => p.token)));
   if (!tokens.length) { showToast('ไม่พบ Token ที่ถูกต้อง', 'warning'); return; }
   const btn = document.getElementById('direct-token-submit-btn');
+  const gen = modeGen;
   openConfirm('นำเข้า Token เข้า server', `นำเข้า ${tokens.length} token — server จะเริ่มตอบคำถามและแลกรางวัลตามแผนของ server ทันที`, async () => {
+    if (gen !== modeGen) return;
     btn.disabled = true;
     const jobIds = [];
     const failed = [];
+    let sent = 0;
     try {
       for (const token of tokens) {
         try {
           const r = await liveAct('/api/jobs/import', { jwt_token: token });
+          sent += 1;
           jobIds.push(...(r.job_ids || []));
           // Clear only what went in: a failed line stays for another try.
           ta.value = ta.value.split(/\r?\n/).filter((line) => !parseAccountLines(line).some((p) => p.token === token)).join('\n');
+          if (gen !== modeGen) { logSendingStopped(sent, tokens.length); return; }
         } catch (err) {
-          if (handleLiveAuthError(err)) return;
+          if (handleLiveAuthError(err, gen)) { logSendingStopped(sent, tokens.length); return; }
           failed.push(err.message);
           if (err.httpStatus === 429 || err.httpStatus === 503) break;
         }
@@ -1501,8 +1520,8 @@ function importTokensLive() {
       if (jobIds.length) state.liveBatch = jobIds;
       failed.forEach((m) => addLog('ERROR', `นำเข้า token ไม่สำเร็จ: ${m}`));
       showToast(failed.length ? `นำเข้า ${jobIds.length}/${tokens.length} · ไม่สำเร็จ: ${failed[0]}` : `นำเข้า ${jobIds.length} token และเข้าคิวแล้ว`, failed.length ? (jobIds.length ? 'warning' : 'error') : 'success');
-      try { await refreshLive(modeGen, { details: true }); } catch (err) { handleLiveAuthError(err); }
-      if (jobIds.length) switchTab('home');
+      try { await refreshLive(gen, { details: true }); } catch (err) { handleLiveAuthError(err, gen); }
+      if (gen === modeGen && jobIds.length) switchTab('home');
     } finally {
       btn.disabled = false;
     }
@@ -1518,7 +1537,9 @@ function redeemSelectedLive() {
   if (!items.length) { showToast('กรุณาเลือกของรางวัลอย่างน้อย 1 รายการ', 'warning'); return; }
   if (!accounts.length) { showToast('กรุณาเลือกบัญชีอย่างน้อย 1 บัญชี', 'warning'); return; }
   const btn = document.getElementById('run-exchange-now-btn');
+  const gen = modeGen;
   openConfirm('ยืนยันแลกรางวัลจริง', `แลก ${items.length} รายการ × 1 ชิ้น ให้ ${accounts.length} บัญชี — ใช้แต้มจริงบน server`, async () => {
+    if (gen !== modeGen) return;
     btn.disabled = true;
     const jobIds = [];
     const failed = [];
@@ -1529,8 +1550,9 @@ function redeemSelectedLive() {
           const r = await liveAct('/api/rewards/redeem', { account: acc.account_id, items });
           accepted.add(acc.account_id);
           if (r.job_id) jobIds.push(r.job_id);
+          if (gen !== modeGen) { logSendingStopped(accepted.size, accounts.length); return; }
         } catch (err) {
-          if (handleLiveAuthError(err)) return;
+          if (handleLiveAuthError(err, gen)) { logSendingStopped(accepted.size, accounts.length); return; }
           failed.push(`${maskUsername(acc.username)}: ${err.message}`);
           if (err.httpStatus === 429 || err.httpStatus === 503) break;
         }
@@ -1540,8 +1562,8 @@ function redeemSelectedLive() {
       failed.forEach((f) => addLog('ERROR', `แลกรางวัลไม่สำเร็จ ${f}`));
       state.resultTab = 'exchange';
       showToast(failed.length ? `ส่งแลก ${jobIds.length}/${accounts.length} บัญชี · ไม่สำเร็จ: ${failed[0]}` : `ส่งคำขอแลก ${jobIds.length} บัญชีเข้าคิวแล้ว`, failed.length ? 'warning' : 'success');
-      try { await refreshLive(); } catch (err) { handleLiveAuthError(err); }
-      switchTab('home');
+      try { await refreshLive(gen); } catch (err) { handleLiveAuthError(err, gen); }
+      if (gen === modeGen) switchTab('home');
     } finally {
       btn.disabled = false;
     }
@@ -1648,7 +1670,8 @@ function bindEvents() {
       return;
     }
     if (!state.siteUser) { switchTab('login'); showToast('ล็อกอินบัญชีเว็บไซต์ก่อน', 'warning'); return; }
-    try { await refreshLive(modeGen, { details: true }); showToast('อัปเดตสถานะจาก server แล้ว', 'success'); } catch (err) { if (!handleLiveAuthError(err)) showToast(err.message, 'error'); }
+    const gen = modeGen;
+    try { await refreshLive(gen, { details: true }); if (gen === modeGen) showToast('อัปเดตสถานะจาก server แล้ว', 'success'); } catch (err) { if (!handleLiveAuthError(err, gen)) showToast(err.message, 'error'); }
   });
 
   document.getElementById('start-all-quiz-btn').addEventListener('click', startQuizRunner);
@@ -1866,11 +1889,8 @@ function bindEvents() {
   document.getElementById('site-logout-btn').addEventListener('click', async () => {
     if (state.demoMode) return;
     try { await apiRequest('/api/account/logout', { method: 'POST', body: '{}' }); } catch (err) { showToast(`ออกจากระบบไม่สำเร็จ: ${err.message}`, 'error'); return; }
-    stopRealtime();
-    state.siteUser = null;
-    state.streamMode = 'signin';
-    clearToLiveState();
-    renderAll();
+    if (state.demoMode) return;
+    endLiveSession();
     showToast('ออกจากระบบเว็บไซต์แล้ว', 'info');
   });
 
