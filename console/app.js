@@ -137,15 +137,19 @@ function parseAccountLines(rawText) {
   lines.forEach((line, idx) => {
     let username = '';
     let token = '';
-    if (line.includes('|')) {
-      const parts = line.split('|');
-      username = parts[0].trim();
-      token = parts.slice(1).join('|').trim();
-    } else if (/^https?:\/\//i.test(line) || line.includes('access_token=')) {
-      const m = line.match(/[?&#]access_token=([^&#\s]+)/i) || line.match(/access_token=([^&#\s]+)/i);
+    let rest = line;
+    // A | inside a callback URL is part of the URL, not a user|token separator.
+    const sep = line.indexOf('|');
+    const named = sep >= 0 && !/^https?:\/\/|access_token=/i.test(line.slice(0, sep));
+    if (named) {
+      username = line.slice(0, sep).trim();
+      rest = line.slice(sep + 1).trim();
+    }
+    if (/^https?:\/\/|access_token=/i.test(rest)) {
+      const m = rest.match(/[?&#]access_token=([^&#\s]+)/i) || rest.match(/access_token=([^&#\s]+)/i);
       if (m && m[1]) token = safeDecode(m[1]);
-    } else if (line.length >= 16) {
-      token = line;
+    } else if (named || rest.length >= 16) {
+      token = rest;
     }
     if (token && token.length >= 8 && !seen.has(token)) {
       seen.add(token);
@@ -155,15 +159,13 @@ function parseAccountLines(rawText) {
   return valid;
 }
 
-// Tokens and website passwords are posted to this base, so only an https origin (or a loopback host) is accepted.
-// Returns '' for same-origin, the origin for a valid URL, or null when the URL must not be used.
+// Only this page's own origin works: the CSP blocks others, the server refuses them and the login cookie stays here.
+// Returns '' for an empty value, the origin when it is this page's, or null when the URL must not be used.
 function normalizeApiBase(raw) {
   const s = String(raw || '').trim().replace(/\/+$/, '');
   if (!s) return '';
   try {
-    const u = new URL(s);
-    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
-    if (u.protocol === 'https:' || (u.protocol === 'http:' && loopback)) return u.origin;
+    if (new URL(s).origin === location.origin) return location.origin;
   } catch {}
   return null;
 }
@@ -180,7 +182,7 @@ function buildApiUrl(path, overrideBase) {
   let base = getActiveApiBaseUrl();
   if (overrideBase != null) {
     base = normalizeApiBase(overrideBase);
-    if (base === null) throw new Error('API URL ต้องเป็น https:// (หรือ http://localhost)');
+    if (base === null) throw new Error(`API URL ต้องเป็นโฮสต์เดียวกับหน้านี้ (${location.origin})`);
   }
   return `${base}${path}`;
 }
@@ -444,8 +446,10 @@ async function copyText(text, msg) {
     ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); showToast(msg, 'success'); } catch { showToast('ไม่สามารถคัดลอกได้', 'warning'); }
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch {}
     ta.remove();
+    showToast(copied ? msg : 'ไม่สามารถคัดลอกได้', copied ? 'success' : 'warning');
   }
 }
 
@@ -859,7 +863,7 @@ function renderHistoryTab() {
 }
 
 function renderSettingsTab() {
-  const saved = (() => { try { return localStorage.getItem(API_OVERRIDE_KEY) || ''; } catch { return ''; } })();
+  const saved = (() => { try { return normalizeApiBase(localStorage.getItem(API_OVERRIDE_KEY)) || ''; } catch { return ''; } })();
   const input = document.getElementById('api-url-input');
   if (document.activeElement !== input) input.value = saved;
   const active = getActiveApiBaseUrl();
@@ -904,6 +908,31 @@ function stopQuizTimer() {
   if (quizTimer) { clearInterval(quizTimer); quizTimer = null; }
 }
 
+// One of each picked reward per account, paid from one round budget and the balance on screen.
+function runDemoExchange(accounts) {
+  const cfg = state.rewardsConfig;
+  const sum = state.roundSummary;
+  const budget = { SILVER: cfg.budget_silver, GOLD: cfg.budget_gold };
+  const items = state.rewardsCatalog.filter((r) => cfg.selected_ids.includes(r.reward_id));
+  const results = accounts.flatMap((acc) => items.map((r) => {
+    const totalKey = r.currency === 'GOLD' ? 'totalGold' : 'totalSilver';
+    const ok = budget[r.currency] >= r.cost && sum[totalKey] >= r.cost;
+    if (ok) { budget[r.currency] -= r.cost; sum[totalKey] -= r.cost; }
+    return {
+      account_id: acc.account_id,
+      reward_id: r.reward_id,
+      name: accounts.length > 1 ? `${r.name} · ${maskUsername(acc.username)}` : r.name,
+      cost: r.cost,
+      currency: r.currency,
+      status: ok ? 'SUCCESS' : cfg.skip_if_insufficient ? 'INSUFFICIENT' : 'FAILED',
+      statusText: ok ? 'แลกสำเร็จ' : cfg.skip_if_insufficient ? 'ข้าม · แต้มหรืองบไม่พอ' : 'ไม่สำเร็จ · แต้มหรืองบไม่พอ',
+    };
+  }));
+  state.latestExchangeResults = results;
+  sum.rewardsDelta = summarizeExchangeResults(results).successCount;
+  return results;
+}
+
 function startQuizRunner() {
   const selected = state.accounts.filter((a) => a.selected);
   if (!selected.length) {
@@ -941,41 +970,24 @@ function startQuizRunner() {
         state.roundSummary.totalGold += state.roundSummary.goldDelta;
         state.roundSummary.answeredToday = 96;
 
-        // Simulate auto-exchange results
-        if (state.rewardsConfig.auto_exchange) {
-          let sBudget = state.rewardsConfig.budget_silver;
-          let gBudget = state.rewardsConfig.budget_gold;
-          const results = [];
-          let okCnt = 0;
-          state.rewardsCatalog
-            .filter((r) => state.rewardsConfig.selected_ids.includes(r.reward_id))
-            .forEach((r) => {
-              if (r.currency === 'SILVER' && sBudget >= r.cost) {
-                sBudget -= r.cost;
-                okCnt += 1;
-                results.push({ reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'SUCCESS' });
-              } else if (r.currency === 'GOLD' && gBudget >= r.cost && r.reward_id !== 'rw_hero_box') {
-                gBudget -= r.cost;
-                okCnt += 1;
-                results.push({ reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'SUCCESS' });
-              } else {
-                results.push({ reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'INSUFFICIENT' });
-              }
-            });
-          state.latestExchangeResults = results;
-          state.roundSummary.rewardsDelta = okCnt;
-        }
-
-        state.history.unshift({
-          ref: `#${state.quiz.refCode}`,
-          username: selected[0].username,
-          status: 'SUCCESS',
-          timestamp: Date.now(),
-          detail: `ตอบคำถาม 96/96 · +${state.roundSummary.silverDelta} Silver · +${state.roundSummary.goldDelta} Gold`,
-        });
-        state.resultTab = 'exchange';
+        const auto = Boolean(state.rewardsConfig.auto_exchange);
+        const results = runDemoExchange(auto ? selected : []);
+        const now = Date.now();
+        state.history.unshift(...selected.map((acc) => {
+          const own = results.filter((x) => x.account_id === acc.account_id);
+          const got = summarizeExchangeResults(own);
+          return {
+            ref: `#${state.quiz.refCode}`,
+            username: acc.username,
+            status: own.some((x) => x.status === 'FAILED') ? 'PARTIAL' : 'SUCCESS',
+            timestamp: now,
+            detail: `ตอบคำถาม 96/96 · +480 Silver · +96 Gold${own.length ? ` · แลกสำเร็จ ${got.successCount}/${got.totalCount}` : ''}`,
+          };
+        }));
+        state.history.length = Math.min(state.history.length, MAX_HISTORY);
+        state.resultTab = auto ? 'exchange' : 'points';
         renderAll();
-        showToast('ตอบคำถามเสร็จสิ้น! สรุปผลและแลกรางวัลรอบล่าสุดแล้ว', 'success');
+        showToast(auto ? `ตอบคำถามเสร็จสิ้น! แลกรางวัลสำเร็จ ${state.roundSummary.rewardsDelta}/${results.length}` : 'ตอบคำถามเสร็จสิ้น! (ปิดแลกอัตโนมัติไว้ จึงไม่ได้แลกรางวัล)', 'success');
         return;
       }
       renderHomeStatusCard();
@@ -1544,7 +1556,7 @@ function importTokensLive() {
       if (!failed.length) ta.value = '';
       if (jobIds.length) state.liveBatch = jobIds;
       failed.forEach((m) => addLog('ERROR', `นำเข้า token ไม่สำเร็จ: ${m}`));
-      showToast(failed.length ? `นำเข้า ${jobIds.length}/${tokens.length} · ไม่สำเร็จ: ${failed[0]}` : `นำเข้า ${jobIds.length} token และเข้าคิวแล้ว`, failed.length ? (jobIds.length ? 'warning' : 'error') : 'success');
+      showToast(failed.length ? `นำเข้า ${sent}/${tokens.length} token · ไม่สำเร็จ: ${failed[0]}` : `นำเข้า ${sent} token และเข้าคิวแล้ว`, failed.length ? (sent ? 'warning' : 'error') : 'success');
       try { await refreshLive(gen, { details: true }); } catch (err) { handleLiveAuthError(err, gen); }
       if (gen === modeGen && jobIds.length) switchTab('home');
     } finally {
@@ -1621,6 +1633,7 @@ function bindEvents() {
 
   document.getElementById('demo-mode-toggle').addEventListener('click', () => setDemoMode(!state.demoMode));
   document.getElementById('header-reset-btn').addEventListener('click', () => {
+    if (!state.demoMode) { showToast('โหมด LIVE: สถิติมาจาก server ซึ่งไม่มีคำสั่งรีเซ็ต — ไม่ได้เปลี่ยนอะไร', 'warning'); return; }
     openConfirm('ยืนยัน Daily Reset', 'รีเซ็ตตัวนับคำถามและสถิติรอบวันนี้กลับเป็น 0 ใช่หรือไม่?', () => {
       state.roundSummary.answeredDelta = 0;
       state.roundSummary.silverDelta = 0;
@@ -1748,18 +1761,13 @@ function bindEvents() {
     if (!state.demoMode) { redeemSelectedLive(); return; }
     const selectedItems = state.rewardsCatalog.filter((r) => state.rewardsConfig.selected_ids.includes(r.reward_id));
     if (!selectedItems.length) { showToast('กรุณาเลือกของรางวัลอย่างน้อย 1 รายการ', 'warning'); return; }
-    let sB = Number(document.getElementById('budget-silver').value) || 0;
-    let gB = Number(document.getElementById('budget-gold').value) || 0;
-    state.latestExchangeResults = selectedItems.map((r) => {
-      if (r.currency === 'SILVER' && sB >= r.cost) { sB -= r.cost; return { reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'SUCCESS' }; }
-      if (r.currency === 'GOLD' && gB >= r.cost) { gB -= r.cost; return { reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'SUCCESS' }; }
-      return { reward_id: r.reward_id, name: r.name, cost: r.cost, currency: r.currency, status: 'INSUFFICIENT' };
-    });
-    state.roundSummary.rewardsDelta = summarizeExchangeResults(state.latestExchangeResults).successCount;
+    const accounts = state.accounts.filter((x) => x.selected);
+    if (!accounts.length) { showToast('กรุณาเลือกบัญชีอย่างน้อย 1 บัญชี', 'warning'); return; }
+    const results = runDemoExchange(accounts);
     state.resultTab = 'exchange';
     switchTab('home');
     renderAll();
-    showToast(`สรุปผลแลกรางวัลล่าสุด: สำเร็จ ${state.roundSummary.rewardsDelta}/${selectedItems.length}`, 'success');
+    showToast(`สรุปผลแลกรางวัลล่าสุด: สำเร็จ ${state.roundSummary.rewardsDelta}/${results.length}`, 'success');
   });
 
   // Login Tab events
@@ -1965,7 +1973,7 @@ function bindEvents() {
   // API URL override
   document.getElementById('api-url-save-btn').addEventListener('click', async () => {
     const val = normalizeApiBase(document.getElementById('api-url-input').value);
-    if (val === null) { showToast('API URL ต้องเป็น https:// (หรือ http://localhost) — ไม่ได้บันทึก', 'error'); return; }
+    if (val === null) { showToast(`API URL ต้องเป็นโฮสต์เดียวกับหน้านี้ (${location.origin}) — ไม่ได้บันทึก`, 'error'); return; }
     try { if (val) localStorage.setItem(API_OVERRIDE_KEY, val); else localStorage.removeItem(API_OVERRIDE_KEY); } catch {}
     renderSettingsTab();
     showToast(val ? `บันทึก API URL: ${val}` : 'รีเซ็ตเป็น Same-Origin ("") แล้ว', 'success');

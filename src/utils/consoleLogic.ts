@@ -35,22 +35,26 @@ export function parseAccountLines(rawText: string, dedupe = true): ParseResult {
     let token = '';
     let source: ParsedAccountLine['token_source_label'] = 'TOKEN';
 
-    if (line.includes('|')) {
-      const parts = line.split('|');
-      username = parts[0].trim();
-      token = parts.slice(1).join('|').trim();
-      source = 'USER_TOKEN';
-    } else if (/^https?:\/\//i.test(line) || line.includes('access_token=')) {
+    let rest = line;
+    // A | inside a callback URL is part of the URL, not a user|token separator.
+    const sep = line.indexOf('|');
+    const named = sep >= 0 && !/^https?:\/\/|access_token=/i.test(line.slice(0, sep));
+    if (named) {
+      username = line.slice(0, sep).trim();
+      rest = line.slice(sep + 1).trim();
+    }
+
+    if (/^https?:\/\/|access_token=/i.test(rest)) {
       const match =
-        line.match(/[?&#]access_token=([^&#\s]+)/i) ||
-        line.match(/access_token=([^&#\s]+)/i);
+        rest.match(/[?&#]access_token=([^&#\s]+)/i) ||
+        rest.match(/access_token=([^&#\s]+)/i);
       if (match && match[1]) {
         token = safeDecode(match[1]);
         source = 'OAUTH_URL';
       }
-    } else if (line.length >= 16) {
-      token = line;
-      source = 'JWT_DIRECT';
+    } else if (named || rest.length >= 16) {
+      token = rest;
+      source = named ? 'USER_TOKEN' : 'JWT_DIRECT';
     }
 
     if (token && token.length >= 8) {

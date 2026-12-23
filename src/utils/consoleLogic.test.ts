@@ -71,6 +71,21 @@ test('parseAccountLines rejects a callback URL that carries no access_token', ()
   assert.equal(res.invalidCount, 1);
 });
 
+test('parseAccountLines takes the token out of user|callback-URL lines', () => {
+  const res = parseAccountLines('player1|https://academy.rov.in.th/auth/callback/?access_token=tok_abc_123456&state=1');
+  assert.equal(res.valid.length, 1);
+  assert.equal(res.valid[0].username, 'player1');
+  assert.equal(res.valid[0].token, 'tok_abc_123456');
+  assert.equal(parseAccountLines('player1|https://academy.rov.in.th/auth/callback/?code=abc123456789').valid.length, 0);
+});
+
+test('parseAccountLines does not split a callback URL at a | inside it', () => {
+  const res = parseAccountLines('https://academy.rov.in.th/auth/callback/?state=a|b&access_token=tok_abc_123456');
+  assert.equal(res.valid.length, 1);
+  assert.equal(res.valid[0].token, 'tok_abc_123456');
+  assert.equal(res.valid[0].token_source_label, 'OAUTH_URL');
+});
+
 test('resolveApiBaseUrl and buildApiUrl handle overrides and trailing slashes cleanly', () => {
   assert.equal(resolveApiBaseUrl('', ''), '');
   assert.equal(resolveApiBaseUrl('https://default.local/', 'https://override.local///'), 'https://override.local');

@@ -543,9 +543,10 @@
                   <h2 class="text-base sm:text-lg font-bold text-white">ผลแลกรางวัลและประวัติ</h2>
                   <p class="text-xs text-zinc-400">ตรวจสอบรายการแลกรางวัลล่าสุดและประวัติการทำงานทุกบัญชี</p>
                 </div>
-                <div class="flex items-center gap-1.5" role="group">
+                <div class="flex flex-wrap items-center gap-1.5" role="group">
                   <button type="button" data-hist-filter="ALL" class="hist-filter-btn min-h-[34px] px-3 rounded-lg text-xs font-semibold bg-accent text-white">ทั้งหมด</button>
                   <button type="button" data-hist-filter="SUCCESS" class="hist-filter-btn min-h-[34px] px-3 rounded-lg text-xs font-medium bg-obsidian border border-white/10 text-zinc-400 hover:text-white">สำเร็จ</button>
+                  <button type="button" data-hist-filter="PARTIAL" class="hist-filter-btn min-h-[34px] px-3 rounded-lg text-xs font-medium bg-obsidian border border-white/10 text-zinc-400 hover:text-white">บางส่วน</button>
                   <button type="button" data-hist-filter="FAILED" class="hist-filter-btn min-h-[34px] px-3 rounded-lg text-xs font-medium bg-obsidian border border-white/10 text-zinc-400 hover:text-white">ล้มเหลว</button>
                 </div>
               </div>
@@ -565,7 +566,7 @@
                 <span id="api-url-active-badge" class="text-[11px] font-mono text-zinc-400">ใช้งานอยู่: Same-Origin ("")</span>
               </div>
               <div class="flex flex-col sm:flex-row gap-2.5">
-                <input id="api-url-input" type="url" placeholder="https://your-server.example.com (เว้นว่างเพื่อใช้โฮสต์เดียวกัน)" class="flex-1 min-h-[44px] rounded-xl bg-obsidian border border-white/10 focus:border-accent px-3.5 text-sm font-mono text-white placeholder:text-zinc-500" />
+                <input id="api-url-input" type="url" placeholder="เว้นว่างไว้ — ใช้ได้เฉพาะโฮสต์เดียวกับหน้านี้" class="flex-1 min-h-[44px] rounded-xl bg-obsidian border border-white/10 focus:border-accent px-3.5 text-sm font-mono text-white placeholder:text-zinc-500" />
                 <div class="flex items-center gap-2 shrink-0">
                   <button type="button" id="api-url-test-btn" class="min-h-[44px] px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white whitespace-nowrap">ทดสอบ</button>
                   <button type="button" id="api-url-reset-btn" class="min-h-[44px] px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-zinc-300 whitespace-nowrap">รีเซ็ต</button>

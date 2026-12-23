@@ -127,8 +127,9 @@ rm -rf dist.old && mv dist dist.old && mv dist.new dist
 Backend: update the code under `/srv/rov79-queue`, then run `sudo systemctl restart rov79-queue`.
 Running jobs get 8 seconds to finish. Restarting the mock resets its quotas and points.
 
-Caddy: after editing the Caddyfile or the drop-in, run `sudo systemctl reload caddy`. A bare
-`caddy reload` from a shell lacks the drop-in's environment, and Caddy refuses it.
+Caddy: after editing the Caddyfile, run `sudo systemctl reload caddy`. A bare `caddy reload` from a
+shell lacks the drop-in's environment, and Caddy refuses it. After editing the drop-in, run
+`sudo systemctl daemon-reload && sudo systemctl restart caddy`: a reload keeps the old environment.
 
 ## Backups
 
