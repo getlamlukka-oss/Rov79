@@ -11,7 +11,7 @@ import {
   parseCredentialLines,
   resolveApiBaseUrl,
   summarizeExchangeResults,
-} from './consoleLogic';
+} from './consoleLogic.ts';
 
 test('parseAccountLines parses username|token, OAuth URL, and direct JWT', () => {
   const raw = [
@@ -57,6 +57,18 @@ test('parseAccountLines decodes URI-encoded OAuth access tokens', () => {
   const res = parseAccountLines('https://academy.rov.in.th/auth/callback/?access_token=abc%2B123%3D');
   assert.equal(res.valid.length, 1);
   assert.equal(res.valid[0].token, 'abc+123=');
+});
+
+test('parseAccountLines keeps a malformed %-escape instead of throwing', () => {
+  const res = parseAccountLines('https://academy.rov.in.th/auth/callback/?access_token=abc%E0%A4%A_123');
+  assert.equal(res.valid.length, 1);
+  assert.equal(res.valid[0].token, 'abc%E0%A4%A_123');
+});
+
+test('parseAccountLines rejects a callback URL that carries no access_token', () => {
+  const res = parseAccountLines('https://academy.rov.in.th/auth/callback/?code=abc123456789');
+  assert.equal(res.valid.length, 0);
+  assert.equal(res.invalidCount, 1);
 });
 
 test('resolveApiBaseUrl and buildApiUrl handle overrides and trailing slashes cleanly', () => {
@@ -114,6 +126,14 @@ test('parseCredentialLines parses colon, pipe, semicolon, tab, preserves colons 
   const noDedupe = parseCredentialLines(raw, false);
   assert.equal(noDedupe.valid.length, 5);
   assert.equal(noDedupe.duplicateCount, 0);
+});
+
+test('parseCredentialLines splits at the leftmost separator', () => {
+  const res = parseCredentialLines('user01:pa|ss99\nuser02|pa:ss;99');
+  assert.deepEqual(res.valid, [
+    { username: 'user01', password: 'pa|ss99' },
+    { username: 'user02', password: 'pa:ss;99' },
+  ]);
 });
 
 test('extractTokenFromAuthResponse normalizes direct tokens, callback URLs, and CAPTCHA responses', () => {

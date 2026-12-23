@@ -874,10 +874,11 @@ const API_BASE_URL = "";
         let invalidCount = 0;
         let duplicateCount = 0;
         lines.forEach((line) => {
+          // Split at the leftmost separator, so a password may contain any of them.
           let sepIdx = -1;
           for (const sep of ['|', ':', ';', '\t']) {
             const idx = line.indexOf(sep);
-            if (idx > 0) { sepIdx = idx; break; }
+            if (idx > 0 && (sepIdx === -1 || idx < sepIdx)) sepIdx = idx;
           }
           if (sepIdx <= 0) { invalidCount += 1; return; }
           const username = line.slice(0, sepIdx).trim();
@@ -891,9 +892,16 @@ const API_BASE_URL = "";
         return { valid, invalidCount, duplicateCount, totalLines: lines.length };
       }
 
+      // A malformed %-escape must not throw out of a click handler.
+      function safeDecode(value) {
+        try { return decodeURIComponent(value); } catch { return value; }
+      }
+
+      // Same rules as parseAccountLines in src/utils/consoleLogic.ts: keep the two in step.
       function parseAccountLines(rawText) {
         const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
         const valid = [];
+        const seen = new Set();
         lines.forEach((line, idx) => {
           let username = '';
           let token = '';
@@ -901,13 +909,14 @@ const API_BASE_URL = "";
             const parts = line.split('|');
             username = parts[0].trim();
             token = parts.slice(1).join('|').trim();
-          } else if (line.includes('access_token=')) {
+          } else if (/^https?:\/\//i.test(line) || line.includes('access_token=')) {
             const m = line.match(/[?&#]access_token=([^&#\s]+)/i) || line.match(/access_token=([^&#\s]+)/i);
-            if (m && m[1]) token = decodeURIComponent(m[1]);
-          } else if (line.length >= 12) {
+            if (m && m[1]) token = safeDecode(m[1]);
+          } else if (line.length >= 16) {
             token = line;
           }
-          if (token && token.length >= 8) {
+          if (token && token.length >= 8 && !seen.has(token)) {
+            seen.add(token);
             valid.push({ username: username || `rov_tok_${idx + 1}`, token });
           }
         });
@@ -920,27 +929,40 @@ const API_BASE_URL = "";
         let token = String(data.access_token || data.token || data.jwt || data.session_token || '').trim();
         if (!token && callbackUrl) {
           const m = callbackUrl.match(/[?&#]access_token=([^&#\s]+)/i) || callbackUrl.match(/access_token=([^&#\s]+)/i);
-          if (m && m[1]) {
-            try { token = decodeURIComponent(m[1]); } catch { token = m[1]; }
-          }
+          if (m && m[1]) token = safeDecode(m[1]);
         }
         const captchaRequired = Boolean(data.captcha_required) || String(data.error || data.status || '').toUpperCase().includes('CAPTCHA');
         const status = captchaRequired ? 'CAPTCHA_REQUIRED' : token ? 'SUCCESS' : String(data.status || 'READY').toUpperCase();
-        return { token, callback_url: callbackUrl, captcha_required: captchaRequired, status, message: String(data.message || data.error || ''), username: String(data.username || fallbackUsername || '') };
+        return { token, callback_url: callbackUrl, captcha_required: captchaRequired, status, message: String(data.message || data.error || ''), account_id: String(data.account_id || ''), username: String(data.username || fallbackUsername || '') };
+      }
+
+      // Passwords are posted to this base, so only an https origin (or a loopback host) is accepted.
+      // Returns '' for same-origin, the origin for a valid URL, or null when the URL must not be used.
+      function normalizeApiBase(raw) {
+        const s = String(raw || '').trim().replace(/\/+$/, '');
+        if (!s) return '';
+        try {
+          const u = new URL(s);
+          const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+          if (u.protocol === 'https:' || (u.protocol === 'http:' && loopback)) return u.origin;
+        } catch {}
+        return null;
       }
 
       function getActiveApiBaseUrl() {
-        try {
-          const saved = localStorage.getItem(API_OVERRIDE_KEY);
-          const chosen = saved != null && saved.trim() !== '' ? saved.trim() : String(API_BASE_URL || '').trim();
-          return chosen.replace(/\/+$/, '');
-        } catch {
-          return String(API_BASE_URL || '').replace(/\/+$/, '');
-        }
+        let saved = '';
+        try { saved = localStorage.getItem(API_OVERRIDE_KEY) || ''; } catch {}
+        const fromSaved = normalizeApiBase(saved);
+        if (fromSaved) return fromSaved;
+        return normalizeApiBase(API_BASE_URL) || '';
       }
 
       function buildApiUrl(path, overrideBase) {
-        const base = overrideBase != null ? String(overrideBase).trim().replace(/\/+$/, '') : getActiveApiBaseUrl();
+        let base = getActiveApiBaseUrl();
+        if (overrideBase != null) {
+          base = normalizeApiBase(overrideBase);
+          if (base === null) throw new Error('API URL ต้องเป็น https:// (หรือ http://localhost)');
+        }
         return `${base}${path}`;
       }
 
@@ -1036,8 +1058,14 @@ const API_BASE_URL = "";
 
       let eventSource = null;
       let pollTimer = null;
+      let pollInFlight = false;
       let quizTimer = null;
       let confirmCb = null;
+      let jobStartInFlight = false;
+      // Bumped on every demo/live switch; an async step that finds it changed drops its result.
+      let modeGen = 0;
+      const MAX_HISTORY = 200;
+      const MAX_EXTRACTED_TOKENS = 50;
 
       function seedDemoData() {
         const now = Date.now();
@@ -1190,10 +1218,18 @@ const API_BASE_URL = "";
 
       // ================= API LAYER =================
       async function apiRequest(path, options = {}, overrideBase) {
-        const res = await fetch(buildApiUrl(path, overrideBase), {
-          headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-          ...options,
-        });
+        const { headers, timeoutMs = 15000, ...rest } = options;
+        let res;
+        try {
+          res = await fetch(buildApiUrl(path, overrideBase), {
+            ...rest,
+            headers: { 'Content-Type': 'application/json', ...(headers || {}) },
+            signal: AbortSignal.timeout(timeoutMs),
+          });
+        } catch (err) {
+          if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) throw new Error(`หมดเวลารอ server (${Math.round(timeoutMs / 1000)} วินาที)`);
+          throw err;
+        }
         const ct = res.headers.get('content-type') || '';
         if (!res.ok) {
           let errMsg = `HTTP ${res.status}`;
@@ -1334,7 +1370,7 @@ const API_BASE_URL = "";
         document.getElementById('quiz-running-actions').classList.toggle('hidden', !state.quiz.running);
 
         const startBtn = document.getElementById('start-all-quiz-btn');
-        startBtn.disabled = selectedCount === 0;
+        startBtn.disabled = selectedCount === 0 || jobStartInFlight;
         document.getElementById('start-all-quiz-label').textContent = `ตอบคำถาม ทุกบัญชี (${selectedCount})`;
         document.getElementById('quiz-running-title').textContent = `กำลังตอบ · เหลือ ${Math.max(1, state.quiz.remainingAccounts)} บัญชี`;
 
@@ -1668,6 +1704,11 @@ const API_BASE_URL = "";
           return;
         }
 
+        // A second click while the first request is in flight would queue every account twice.
+        if (jobStartInFlight) return;
+        jobStartInFlight = true;
+        const startBtn = document.getElementById('start-all-quiz-btn');
+        startBtn.disabled = true;
         apiRequest('/api/jobs/start', {
           method: 'POST',
           body: JSON.stringify({ account_ids: selected.map((a) => a.account_id) }),
@@ -1675,21 +1716,29 @@ const API_BASE_URL = "";
           state.quiz.running = true;
           state.quiz.step = 3;
           state.quiz.headline = 'กำลังทำแบบทดสอบ...';
-          renderAll();
           showToast(`เริ่มคิวงาน ${selected.length} บัญชีแล้ว`, 'success');
         }).catch((err) => {
           showToast(`เริ่มงานไม่สำเร็จ: ${err.message}`, 'error');
+        }).finally(() => {
+          jobStartInFlight = false;
+          renderAll();
         });
       }
 
-      function stopQuizRunner() {
+      async function stopQuizRunner() {
         stopQuizTimer();
+        // In live mode the jobs run on the server: only report "stopped" once the server says so.
+        if (!state.demoMode) {
+          try {
+            await apiRequest('/api/jobs/stop', { method: 'POST' });
+          } catch (err) {
+            showToast(`หยุดไม่สำเร็จ — งานบน server ยังทำงานอยู่: ${err.message}`, 'error');
+            return;
+          }
+        }
         state.quiz.running = false;
         state.quiz.headline = 'หยุดการทำงานชั่วคราว';
         renderAll();
-        if (!state.demoMode) {
-          apiRequest('/api/jobs/stop', { method: 'POST' }).catch(() => {});
-        }
         showToast('หยุดการตอบคำถามแล้ว', 'warning');
       }
 
@@ -1697,10 +1746,15 @@ const API_BASE_URL = "";
 
       async function performLogin(username, password, label = '') {
         const prefix = label ? `${label} ` : '';
+        const shownName = maskUsername(username);
         const setP = (step, detail, pState = 'running') => {
           const verb = pState === 'success' ? 'เข้าสู่ระบบสำเร็จ' : pState === 'error' ? 'ไม่สำเร็จ' : 'กำลังลงชื่อเข้าใช้';
-          state.loginFetchProgress = { title: `${prefix}${verb}: ${username}`, step, detail, state: pState };
+          state.loginFetchProgress = { title: `${prefix}${verb}: ${shownName}`, step, detail, state: pState };
           renderLoginTab();
+        };
+        const addExtracted = (item) => {
+          state.extractedTokens.unshift(item);
+          if (state.extractedTokens.length > MAX_EXTRACTED_TOKENS) state.extractedTokens.length = MAX_EXTRACTED_TOKENS;
         };
 
         if (state.demoMode) {
@@ -1716,8 +1770,9 @@ const API_BASE_URL = "";
           const accObj = { account_id: id, username, status: 'READY', selected: true, token, updated_at: Date.now(), last_error: '' };
           if (existIdx >= 0) state.accounts[existIdx] = accObj;
           else if (state.accounts.length < MAX_ACCOUNTS) state.accounts.push(accObj);
+          else { setP(4, `บัญชีเต็ม ${MAX_ACCOUNTS} แล้ว ไม่ได้เพิ่ม ${shownName}`, 'error'); return false; }
           state.activeAccountId = id;
-          state.extractedTokens.unshift({ username, token, status: 'SUCCESS', revealed: false });
+          addExtracted({ username, token, status: 'SUCCESS', revealed: false });
           state.captchaAlert = { required: false, message: '' };
           setP(4, 'ดึง Token (Demo) สำเร็จและเพิ่มเข้าบัญชีของคุณแล้ว', 'success');
           return true;
@@ -1731,19 +1786,34 @@ const API_BASE_URL = "";
           });
           const norm = extractTokenFromAuthResponse(raw, username);
           if (norm.captcha_required) {
-            state.captchaAlert = { required: true, message: norm.message || `${username} ติด CAPTCHA_REQUIRED` };
+            state.captchaAlert = { required: true, message: norm.message || `${shownName} ติด CAPTCHA_REQUIRED` };
             setP(3, state.captchaAlert.message, 'error');
             return false;
           }
-          const id = `acc_${Date.now()}`;
-          state.accounts.push({ account_id: id, username: norm.username || username, status: 'READY', selected: true, token: norm.token, updated_at: Date.now(), last_error: '' });
-          state.activeAccountId = id;
-          if (norm.token) state.extractedTokens.unshift({ username: norm.username || username, token: norm.token, status: 'SUCCESS', revealed: false });
+          // The server must name the account: /api/jobs/start sends these ids back to it.
+          if (!norm.account_id) {
+            setP(4, 'server ไม่ได้ส่ง account_id กลับมา จึงไม่เพิ่มบัญชี', 'error');
+            showToast(`ล็อกอิน ${shownName}: server ไม่ได้ส่ง account_id กลับมา`, 'error');
+            return false;
+          }
+          const name = norm.username || username;
+          const accObj = { account_id: norm.account_id, username: name, status: 'READY', selected: true, token: norm.token, updated_at: Date.now(), last_error: '' };
+          const existIdx = state.accounts.findIndex((a) => a.account_id === norm.account_id || a.username.toLowerCase() === name.toLowerCase());
+          if (existIdx >= 0) {
+            state.accounts[existIdx] = accObj;
+          } else if (state.accounts.length < MAX_ACCOUNTS) {
+            state.accounts.push(accObj);
+          } else {
+            setP(4, `บัญชีเต็ม ${MAX_ACCOUNTS} แล้ว ไม่ได้เพิ่ม ${shownName}`, 'error');
+            return false;
+          }
+          state.activeAccountId = norm.account_id;
+          if (norm.token) addExtracted({ username: name, token: norm.token, status: 'SUCCESS', revealed: false });
           setP(4, 'เข้าสู่ระบบสำเร็จ', 'success');
           return true;
         } catch (err) {
           setP(3, err.message || 'ล็อกอินไม่สำเร็จ', 'error');
-          showToast(`ล็อกอิน ${username} ไม่สำเร็จ: ${err.message}`, 'error');
+          showToast(`ล็อกอิน ${shownName} ไม่สำเร็จ: ${err.message}`, 'error');
           return false;
         }
       }
@@ -1752,10 +1822,11 @@ const API_BASE_URL = "";
       function stopRealtime() {
         if (eventSource) { try { eventSource.close(); } catch {} eventSource = null; }
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        pollInFlight = false;
       }
 
       function applyLiveStatus(data) {
-        if (!data || typeof data !== 'object') return;
+        if (state.demoMode || !data || typeof data !== 'object') return;
         if (typeof data.running === 'boolean') state.quiz.running = data.running;
         if (data.ref_code) state.quiz.refCode = String(data.ref_code);
         if (Array.isArray(data.active_jobs) && data.active_jobs.length) {
@@ -1767,18 +1838,39 @@ const API_BASE_URL = "";
         renderHomeStatusCard();
       }
 
-      async function loadLiveData() {
+      // Live mode must not keep the demo seed: the demo account would be sent to /api/jobs/start.
+      function clearToLiveState() {
+        state.accounts = [];
+        state.activeAccountId = '';
+        state.extractedTokens = [];
+        state.latestExchangeResults = [];
+        state.rewardsCatalog = [];
+        state.history = [];
+        state.captchaAlert = { required: false, message: '' };
+        state.quiz = { running: false, step: 1, headline: 'รอข้อมูลจาก server', refCode: '--------', answered: 0, total: 0, remainingAccounts: 0 };
+        state.roundSummary = { timestamp: '-', answeredDelta: 0, silverDelta: 0, goldDelta: 0, rewardsDelta: 0, totalSilver: 0, totalGold: 0, answeredToday: 0, answeredTotal: 0 };
+      }
+
+      function pickList(payload, key) {
+        if (Array.isArray(payload)) return payload;
+        if (payload && Array.isArray(payload.items)) return payload.items;
+        if (payload && Array.isArray(payload[key])) return payload[key];
+        return null;
+      }
+
+      async function loadLiveData(gen = modeGen) {
         const statusData = await apiRequest('/api/jobs/status');
+        if (gen !== modeGen) return;
         applyLiveStatus(statusData);
         try {
-          const cat = await apiRequest('/api/rewards/catalog');
-          if (Array.isArray(cat.items || cat)) state.rewardsCatalog = cat.items || cat;
+          const items = pickList(await apiRequest('/api/rewards/catalog'), 'catalog');
+          if (gen === modeGen && items) state.rewardsCatalog = items;
         } catch {}
         try {
-          const hist = await apiRequest('/api/history');
-          if (Array.isArray(hist.items || hist)) state.history = hist.items || hist;
+          const items = pickList(await apiRequest('/api/history'), 'history');
+          if (gen === modeGen && items) state.history = items.slice(0, MAX_HISTORY);
         } catch {}
-        renderAll();
+        if (gen === modeGen) renderAll();
       }
 
       function startPolling() {
@@ -1786,10 +1878,20 @@ const API_BASE_URL = "";
         state.streamMode = 'polling';
         renderHeader();
         pollTimer = setInterval(async () => {
-          if (state.demoMode) return;
-          try { applyLiveStatus(await apiRequest('/api/jobs/status')); } catch {
-            state.streamMode = 'offline';
-            renderHeader();
+          // Skip a tick while the last request is still out: no pile-up, no stale reply landing last.
+          if (state.demoMode || pollInFlight) return;
+          pollInFlight = true;
+          const gen = modeGen;
+          try {
+            const data = await apiRequest('/api/jobs/status', { timeoutMs: 2500 });
+            if (gen !== modeGen) return;
+            applyLiveStatus(data);
+            state.streamMode = 'polling';
+          } catch {
+            if (gen === modeGen) state.streamMode = 'offline';
+          } finally {
+            pollInFlight = false;
+            if (gen === modeGen) renderHeader();
           }
         }, 3000);
       }
@@ -1798,50 +1900,73 @@ const API_BASE_URL = "";
         stopRealtime();
         if (typeof EventSource === 'undefined') { startPolling(); return; }
         try {
-          eventSource = new EventSource(buildApiUrl('/api/events'));
-          eventSource.onopen = () => { state.streamMode = 'sse'; renderHeader(); };
-          eventSource.addEventListener('status', (e) => { try { applyLiveStatus(JSON.parse(e.data)); } catch {} });
-          eventSource.addEventListener('history', (e) => {
-            try { state.history.unshift(JSON.parse(e.data)); renderRoundSummaryCard(); renderHistoryTab(); } catch {}
+          const es = new EventSource(buildApiUrl('/api/events'));
+          eventSource = es;
+          // Ignore events from a stream that is no longer the current one, or that arrive in demo mode.
+          const live = () => eventSource === es && !state.demoMode;
+          es.onopen = () => { if (!live()) return; state.streamMode = 'sse'; renderHeader(); };
+          es.addEventListener('status', (e) => { if (!live()) return; try { applyLiveStatus(JSON.parse(e.data)); } catch {} });
+          es.addEventListener('history', (e) => {
+            if (!live()) return;
+            try {
+              state.history.unshift(JSON.parse(e.data));
+              if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
+              renderRoundSummaryCard();
+              renderHistoryTab();
+            } catch {}
           });
-          eventSource.addEventListener('exchange', (e) => {
+          es.addEventListener('exchange', (e) => {
+            if (!live()) return;
             try {
               const d = JSON.parse(e.data);
               if (Array.isArray(d.results)) state.latestExchangeResults = d.results;
               renderRoundSummaryCard();
             } catch {}
           });
-          eventSource.addEventListener('daily_reset', () => {
+          es.addEventListener('daily_reset', () => {
+            if (!live()) return;
             state.roundSummary.answeredToday = 0;
             renderRoundSummaryCard();
             showToast('รีเซ็ตสถิติรายวันเรียบร้อยแล้ว', 'info');
           });
-          eventSource.onerror = () => startPolling();
+          // EventSource retries by itself after a blip; fall back to polling only once it gives up.
+          es.onerror = () => {
+            if (!live()) return;
+            if (es.readyState === EventSource.CLOSED) { startPolling(); return; }
+            state.streamMode = 'offline';
+            renderHeader();
+          };
         } catch {
           startPolling();
         }
       }
 
       async function setDemoMode(enabled) {
+        const gen = ++modeGen;
         state.demoMode = Boolean(enabled);
         savePrefs({ demo_mode: state.demoMode });
         stopQuizTimer();
+        stopRealtime();
         if (state.demoMode) {
-          stopRealtime();
           state.streamMode = 'demo';
           seedDemoData();
           renderAll();
           showToast('เปิดใช้งาน Demo Mode แล้ว', 'info');
-        } else {
-          try {
-            await loadLiveData();
-            connectSSE();
-            showToast('เชื่อมต่อ server.js จริงแล้ว', 'success');
-          } catch (err) {
-            state.streamMode = 'offline';
-            renderAll();
-            showToast(`เชื่อมต่อ server.js ไม่สำเร็จ: ${err.message}`, 'error');
-          }
+          return;
+        }
+        clearToLiveState();
+        state.streamMode = 'offline';
+        renderAll();
+        try {
+          await loadLiveData(gen);
+          if (gen !== modeGen) return;
+          connectSSE();
+          showToast('เชื่อมต่อ server.js จริงแล้ว', 'success');
+        } catch (err) {
+          if (gen !== modeGen) return;
+          state.streamMode = 'offline';
+          renderAll();
+          showToast(`เชื่อมต่อ server.js ไม่สำเร็จ: ${err.message}`, 'error');
         }
       }
 
@@ -1988,6 +2113,11 @@ const API_BASE_URL = "";
           renderRewardsTab();
         });
         document.getElementById('run-exchange-now-btn').addEventListener('click', () => {
+          // This button only simulates: in live mode it must not show made-up results as real ones.
+          if (!state.demoMode) {
+            showToast('โหมด LIVE ยังไม่มีคำสั่งแลกรางวัลกับ server — ไม่ได้แลกอะไร', 'warning');
+            return;
+          }
           const selectedItems = state.rewardsCatalog.filter((r) => state.rewardsConfig.selected_ids.includes(r.reward_id));
           if (!selectedItems.length) { showToast('กรุณาเลือกของรางวัลอย่างน้อย 1 รายการ', 'warning'); return; }
           let sB = Number(document.getElementById('budget-silver').value) || 0;
@@ -2047,13 +2177,20 @@ const API_BASE_URL = "";
               return;
             }
             let ok = 0;
+            let stoppedAt = 0;
             for (let i = 0; i < parsed.valid.length; i += 1) {
               if (await performLogin(parsed.valid[i].username, parsed.valid[i].password, `[${i + 1}/${parsed.valid.length}]`)) ok += 1;
               renderAccountsStrip();
+              // CAPTCHA means the upstream has flagged these logins: trying the next account only makes it worse.
+              if (state.captchaAlert.required) { stoppedAt = i + 1; break; }
             }
             document.getElementById('login-batch-textarea').value = '';
             state.loginFetching = false;
             renderAll();
+            if (stoppedAt) {
+              showToast(`หยุดที่บัญชี ${stoppedAt}/${parsed.valid.length} เพราะติด CAPTCHA — สำเร็จ ${ok} บัญชี ที่เหลือไม่ได้ลอง`, 'error');
+              return;
+            }
             showToast(`เข้าสู่ระบบสำเร็จ ${ok}/${parsed.valid.length} บัญชี`, ok > 0 ? 'success' : 'warning');
             if (ok > 0) switchTab('home');
             return;
@@ -2081,19 +2218,28 @@ const API_BASE_URL = "";
           document.getElementById('token-import-drawer').classList.toggle('hidden');
         });
         document.getElementById('direct-token-submit-btn').addEventListener('click', () => {
+          // Tokens pasted here stay in this page: the server never receives them, so live jobs cannot use them.
+          if (!state.demoMode) {
+            showToast('โหมด LIVE ยังไม่รองรับการนำเข้า Token (server ไม่ได้รับ Token จากหน้านี้)', 'warning');
+            return;
+          }
           const parsed = parseAccountLines(document.getElementById('direct-token-textarea').value);
           if (!parsed.length) { showToast('ไม่พบ Token ที่ถูกต้อง', 'warning'); return; }
+          const known = new Set(state.accounts.map((a) => a.token));
+          let added = 0;
+          let skipped = 0;
           parsed.forEach((p, idx) => {
-            if (state.accounts.length < MAX_ACCOUNTS) {
-              const id = `acc_tok_${Date.now()}_${idx}`;
-              state.accounts.push({ account_id: id, username: p.username, status: 'READY', selected: true, token: p.token, updated_at: Date.now(), last_error: '' });
-              state.activeAccountId = id;
-            }
+            if (known.has(p.token) || state.accounts.length >= MAX_ACCOUNTS) { skipped += 1; return; }
+            const id = `acc_tok_${Date.now()}_${idx}`;
+            state.accounts.push({ account_id: id, username: p.username, status: 'READY', selected: true, token: p.token, updated_at: Date.now(), last_error: '' });
+            known.add(p.token);
+            state.activeAccountId = id;
+            added += 1;
           });
           document.getElementById('direct-token-textarea').value = '';
           renderAll();
-          switchTab('home');
-          showToast(`เพิ่ม ${parsed.length} บัญชีจาก Token แล้ว`, 'success');
+          if (added) switchTab('home');
+          showToast(skipped ? `เพิ่ม ${added} บัญชี · ข้าม ${skipped} (ซ้ำหรือบัญชีเต็ม ${MAX_ACCOUNTS})` : `เพิ่ม ${added} บัญชีจาก Token แล้ว`, added ? 'success' : 'warning');
         });
 
         document.getElementById('extracted-tokens-list').addEventListener('click', (e) => {
@@ -2153,7 +2299,8 @@ const API_BASE_URL = "";
 
         // API URL override
         document.getElementById('api-url-save-btn').addEventListener('click', async () => {
-          const val = document.getElementById('api-url-input').value.trim().replace(/\/+$/, '');
+          const val = normalizeApiBase(document.getElementById('api-url-input').value);
+          if (val === null) { showToast('API URL ต้องเป็น https:// (หรือ http://localhost) — ไม่ได้บันทึก', 'error'); return; }
           try { if (val) localStorage.setItem(API_OVERRIDE_KEY, val); else localStorage.removeItem(API_OVERRIDE_KEY); } catch {}
           renderSettingsTab();
           showToast(val ? `บันทึก API URL: ${val}` : 'รีเซ็ตเป็น Same-Origin ("") แล้ว', 'success');
@@ -2192,21 +2339,26 @@ const API_BASE_URL = "";
       // ================= BOOT =================
       async function boot() {
         hydrateIcons();
-        seedDemoData();
+        if (state.demoMode) seedDemoData(); else clearToLiveState();
         bindEvents();
         switchTab(state.activeTab);
         renderAll();
 
         if (!state.demoMode) {
+          const gen = modeGen;
           try {
-            await loadLiveData();
+            await loadLiveData(gen);
+            if (gen !== modeGen) return;
             connectSSE();
             addLog('SUCCESS', 'เชื่อมต่อ server.js สำเร็จ');
             return;
-          } catch {
-            state.demoMode = true;
-            state.streamMode = 'demo';
-            renderHeader();
+          } catch (err) {
+            if (gen !== modeGen) return;
+            // Stay in live mode and say so: switching to demo quietly would show made-up numbers as real.
+            state.streamMode = 'offline';
+            renderAll();
+            addLog('ERROR', `เชื่อมต่อ server.js ไม่สำเร็จ: ${err.message} — ยังอยู่ในโหมด LIVE กดสลับเป็น Demo ได้ที่มุมขวาบน`);
+            return;
           }
         }
         addLog('INFO', 'เริ่มต้นในโหมด Demo — พร้อมทดสอบทั้ง 4 ขั้นตอน');

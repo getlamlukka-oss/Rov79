@@ -11,6 +11,15 @@ export interface ParseResult {
   totalLines: number;
 }
 
+// A malformed %-escape must not throw out of a click handler.
+export function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export function parseAccountLines(rawText: string, dedupe = true): ParseResult {
   const lines = String(rawText || '')
     .split(/\r?\n/)
@@ -36,7 +45,7 @@ export function parseAccountLines(rawText: string, dedupe = true): ParseResult {
         line.match(/[?&#]access_token=([^&#\s]+)/i) ||
         line.match(/access_token=([^&#\s]+)/i);
       if (match && match[1]) {
-        token = decodeURIComponent(match[1]);
+        token = safeDecode(match[1]);
         source = 'OAUTH_URL';
       }
     } else if (line.length >= 16) {
@@ -123,13 +132,11 @@ export function parseCredentialLines(rawText: string, dedupe = true): Credential
   let duplicateCount = 0;
 
   lines.forEach((line) => {
+    // Split at the leftmost separator, so a password may contain any of them.
     let sepIndex = -1;
     for (const sep of ['|', ':', ';', '\t']) {
       const idx = line.indexOf(sep);
-      if (idx > 0) {
-        sepIndex = idx;
-        break;
-      }
+      if (idx > 0 && (sepIndex === -1 || idx < sepIndex)) sepIndex = idx;
     }
     if (sepIndex <= 0) {
       invalidCount += 1;
@@ -169,13 +176,7 @@ export function extractTokenFromAuthResponse(payload: Record<string, unknown> | 
   let token = String(data.access_token || data.token || data.jwt || data.session_token || '').trim();
   if (!token && callbackUrl) {
     const m = callbackUrl.match(/[?&#]access_token=([^&#\s]+)/i) || callbackUrl.match(/access_token=([^&#\s]+)/i);
-    if (m && m[1]) {
-      try {
-        token = decodeURIComponent(m[1]);
-      } catch {
-        token = m[1];
-      }
-    }
+    if (m && m[1]) token = safeDecode(m[1]);
   }
   const captchaRequired = Boolean(data.captcha_required) || String(data.error || data.status || '').toUpperCase().includes('CAPTCHA');
   const rawStatus = String(data.status || '').toUpperCase();
