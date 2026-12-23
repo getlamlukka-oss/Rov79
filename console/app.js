@@ -1110,6 +1110,17 @@ function setLiveBalance(account, points, at) {
   state.roundSummary.totalGold = Number(points.gold || 0);
 }
 
+// Catalog, balance and quiz count belong to one account: drop them on a switch, so a slow or failed
+// read cannot leave the previous account's numbers on screen or in a redeem.
+function setActiveAccount(id) {
+  if (id === state.activeAccountId) return;
+  state.activeAccountId = id;
+  if (state.demoMode) return;
+  state.rewardsCatalog = [];
+  liveBalanceAt = 0;
+  Object.assign(state.roundSummary, { totalSilver: 0, totalGold: 0, answeredToday: 0, answeredTotal: 0 });
+}
+
 function liveAccountName(account) {
   const job = (state.liveJobs || []).find((j) => j.account === account && j.result && j.result.user);
   return job ? job.result.user : account;
@@ -1183,7 +1194,7 @@ function applyLiveJobs(jobs, latestAccount) {
   state.liveJobs = jobs;
   state.accounts = deriveLiveAccounts(jobs, latestAccount);
   if (!state.accounts.some((a) => a.account_id === state.activeAccountId)) {
-    state.activeAccountId = state.accounts[0] ? state.accounts[0].account_id : '';
+    setActiveAccount(state.accounts[0] ? state.accounts[0].account_id : '');
   }
 
   // The home card follows the jobs this page started; with none, whatever the server is running.
@@ -1312,6 +1323,11 @@ function renderLive() {
   renderLoginTab();
   renderRewardsTab();
   renderHistoryTab();
+}
+
+function reloadActiveAccount() {
+  renderLive();
+  refreshLive(modeGen, { details: true }).catch((err) => { if (!handleLiveAuthError(err)) showToast(err.message, 'error'); });
 }
 
 function stopRealtime() {
@@ -1589,9 +1605,9 @@ function bindEvents() {
     }
     const focus = e.target.closest('[data-focus-acc]');
     if (focus) {
-      state.activeAccountId = focus.getAttribute('data-focus-acc');
+      setActiveAccount(focus.getAttribute('data-focus-acc'));
       renderAccountsStrip();
-      if (!state.demoMode) refreshLive(modeGen, { details: true }).catch((err) => { if (!handleLiveAuthError(err)) showToast(err.message, 'error'); });
+      if (!state.demoMode) reloadActiveAccount();
       return;
     }
     const rm = e.target.closest('[data-remove-acc]');
@@ -1600,9 +1616,11 @@ function bindEvents() {
       // The server has no delete: in live mode the account is only hidden on this page.
       if (!state.demoMode) hiddenAccounts.add(id);
       state.accounts = state.accounts.filter((a) => a.account_id !== id);
-      if (state.activeAccountId === id) state.activeAccountId = state.accounts[0]?.account_id || '';
+      const wasActive = state.activeAccountId === id;
+      if (wasActive) setActiveAccount(state.accounts[0]?.account_id || '');
       renderAccountsStrip();
       renderHomeStatusCard();
+      if (wasActive && !state.demoMode) reloadActiveAccount();
       showToast(state.demoMode ? 'นำบัญชีออกจากรายการแล้ว' : 'ซ่อนบัญชีจากหน้านี้แล้ว — token ยังอยู่บน server', 'info');
     }
   });
